@@ -200,7 +200,7 @@ Ingest also needs a machine-local arm, `%LOCALAPPDATA%\HeroesReplay\stream-armed
 | Config | `HEROES_REPLAY_ENV=dev` (`appsettings.dev.json`) | `HEROES_REPLAY_ENV=prod` (`appsettings.prod.json`) |
 | Hostname | `TOWER-DEV` | `DESKTOP-8SJEK72` |
 | Role | Develop, prove, and harden the spectator, CLI, and services. Not a broadcast: its OBS streams to a developer Twitch account. | Real spectating and the 24/7 Twitch stream (`saltysadism`). Intel Arc A310 guest vs this live box. |
-| Repo | `C:\heroesreplay\HeroesReplay` | Same path. A release install rewrites OBS assets under its own `obs` folder (`C:\heroesreplay\app\obs`), not this checkout. |
+| Repo | `C:\Projects\HeroesReplay\HeroesReplay` (sibling repos and `worktrees\` beside it) | `C:\heroesreplay\HeroesReplay` (the older layout, still recognised). A release install rewrites OBS assets under its own `obs` folder (`C:\heroesreplay\app\obs`), not the checkout. |
 | Stream | Test streams are allowed. OBS here streams to a developer Twitch account, not `saltysadism`, so going live does not interrupt the live channel. To prove the stream path (for example the waiting scene held through a release restart), run `obs arm` and set `HEROES_REPLAY_OBS__StreamingEnabled=true` for that run; `services stop` ends the stream. If this box's OBS stream service changes, confirm it is still the developer account before going live. OBS recording and YouTube are for testing only (private, `[TEST]`, dry-run). The Twitch API settings here still name the live channel (`Twitch:Account` and `Twitch:Channel` are `saltysadism`), so `appsettings.dev.json` turns every Twitch side effect off: predictions, chat (`EnableChatBot`), channel-point redemptions and reward sync (`EnablePubSub`, `EnableRequests`), with `DryRunMode` on (#126, #146). | Production ingest (`OBS:StreamingEnabled` plus the machine arm). Do not experiment on the live stream. |
 | Upgrades | Safe to stop spectate, rebuild, reboot the guest (not Unraid/Tower). | Schedule **downtime** before pull, rebuild, client/OBS upgrades, or reboots. |
 | Spectator engine | **Normal** to kill `heroesreplay`, quit HotS, rebuild Release, and relaunch only long enough to prove a change. Stop when the proof is done. | Do **not** kill/rebuild/restart the spectator as a routine. This is the production spectate. |
@@ -232,11 +232,12 @@ After the calculators, `ReplayTimeline` adds a lead-in before each kill and deat
 
 ### Directory tree
 
-Both are Windows 11. Use the **same directory tree** so spectate, downloads, and OBS assets match.
+Both are Windows 11. Use the **same runtime tree** under `C:\heroesreplay` so spectate, downloads, and OBS assets match. `C:\heroesreplay` holds runtime state only (data, replays, secrets, tools, Battle.net, the release install); git clones live under `C:\Projects`.
 
 | Path | Purpose |
 | --- | --- |
-| `C:\heroesreplay\HeroesReplay` | Git clone |
+| `C:\Projects\HeroesReplay\HeroesReplay` | Git clone. Sibling clones: `HeroesClientSDK`, `Galaxy-Observer-UI`, `heroes-modding`. Extra worktrees: `C:\Projects\HeroesReplay\worktrees\<name>`. A clone at the older `C:\heroesreplay\HeroesReplay` is still recognised as a checkout |
+| `C:\heroesreplay\app` | Release install (`release-install` skill) |
 | `C:\heroesreplay\Battle.net\Battle.net.exe` | Battle.net (`winget --location C:\heroesreplay\Battle.net`) |
 | `C:\Program Files (x86)\Heroes of the Storm` | HotS install |
 | `C:\heroesreplay\Replays` | `spectate file` queue (`Location:ReplaySource`) |
@@ -256,7 +257,7 @@ Both are Windows 11. Use the **same directory tree** so spectate, downloads, and
 
 Detect with `hostname`. Windows prints `TOWER-DEV`; the Tailscale node is `tower-dev` (`tower-dev.cerberus-economy.ts.net`). If `DESKTOP-8SJEK72`, ask before stopping `heroesreplay` / HotS / OBS, and do not start a Twitch stream from a test build. If `TOWER-DEV`, do not SSH to Unraid (`Tower` / 192.168.1.102), do not bind the host 3090/iGPU, and do not reboot Tower.
 
-New machine: clone into `C:\heroesreplay\HeroesReplay`, then `pwsh -File tools/bootstrap-workstation.ps1` (skill `op-service-account`). It also fetches the pinned HeroesClientSDK package into `.packages` (`tools/restore-sdk-package.ps1`, no credentials).
+New machine: clone into `C:\Projects\HeroesReplay\HeroesReplay`, then `pwsh -File tools/bootstrap-workstation.ps1` (skill `op-service-account`). It also fetches the pinned HeroesClientSDK package into `.packages` (`tools/restore-sdk-package.ps1`, no credentials).
 
 ## Hard rules
 
@@ -297,7 +298,7 @@ New machine: clone into `C:\heroesreplay\HeroesReplay`, then `pwsh -File tools/b
 
 Slash: `/heroes-replay-cli`, `/op-service-account`, `/dotnet-10-csharpier`, `/obs-websocket-v5`, `/heroes-replay-obs`, `/obs-docs`, `/twitch-integration`, `/ffmpeg`, `/release-install`, `/icy-veins-builds`. `csharp-solid` is also in this folder.
 
-**Grok reads `.agents/skills` itself** (#313). Grok 1.0.46 scans `.agents/skills` next to `.grok/skills` at each level, so there is no `.grok/skills` mirror: a stale copy there would shadow the real skill. `AgentDocsTests` fails if one appears, and checks that every skill name is one Grok accepts. Grok loads project skills only in a trusted project, and trust is per repository root. Trusting `C:\heroesreplay` does not trust the `C:\heroesreplay\HeroesReplay` checkout or its worktrees. Trust the checkout itself in Grok (`/hooks-trust`, or start Grok there with `--trust`), and `grok inspect` lists the repo skills as `project`.
+**Grok reads `.agents/skills` itself** (#313). Grok 1.0.46 scans `.agents/skills` next to `.grok/skills` at each level, so there is no `.grok/skills` mirror: a stale copy there would shadow the real skill. `AgentDocsTests` fails if one appears, and checks that every skill name is one Grok accepts. Grok loads project skills only in a trusted project, and trust is per repository root. Trusting `C:\Projects\HeroesReplay` does not trust the `C:\Projects\HeroesReplay\HeroesReplay` checkout or its worktrees. Trust the checkout itself in Grok (`/hooks-trust`, or start Grok there with `--trust`), and `grok inspect` lists the repo skills as `project`.
 
 ## Official .NET skills
 
