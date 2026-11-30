@@ -27,7 +27,7 @@ updates:
     open-pull-requests-limit: 10
     ignore:
       # An exact pin with its SHA-256 beside it (HeroesClientSDKSha256), restored from .packages.
-      # A bump is a match-clock change and needs the live proof on ASA-SERVER (AGENTS.md).
+      # A bump is a match-clock change and needs the live proof on TOWER-DEV (AGENTS.md).
       - dependency-name: HeroesClientSDK
       # Stay on the .NET 11 line the runtime runs on, and on System.CommandLine 2.
       - dependency-name: Microsoft.Extensions.*

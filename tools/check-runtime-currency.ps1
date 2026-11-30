@@ -112,7 +112,7 @@ The latest release, [$tag]($($release.url)), was built and tested on **$shippedT
 | --- | --- | --- | --- | --- |
 $($rows -join "`n")
 
-**Cadence** (``docs/runtime-currency.md``): merge Dependabot's SDK bump (``global.json``) and its ``microsoft-extensions`` group on ``develop`` within 7 days of Patch Tuesday, within 72 hours when the release notes list a CVE. Let CI build and smoke it, prove it on ASA-SERVER, then release ``develop`` to ``master``.
+**Cadence** (``docs/runtime-currency.md``): merge Dependabot's SDK bump (``global.json``) and its ``microsoft-extensions`` group on ``develop`` within 7 days of Patch Tuesday, within 72 hours when the release notes list a CVE. Let CI build and smoke it, prove it on TOWER-DEV, then release ``develop`` to ``master``.
 
 The release is self-contained (#453): the stream PC runs the runtime the latest release carries until the next release, whatever Microsoft Update installs machine-wide. ``heroesreplay check runtime`` there shows which one.
 

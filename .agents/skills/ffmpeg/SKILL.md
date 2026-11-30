@@ -17,7 +17,7 @@ The one definition is `src/HeroesReplay.Core/Dependencies/dependencies.json`, em
 - `heroesreplay check ffmpeg` (also part of `check`) prints each tool's path, where it came from, and its `-version` line. It fails when a tool is missing, does not run, or ffmpeg cannot encode libx264. A working build that is not 9.0.2 is `[WARN]` and exits 0: clips still cut, and `deps install` puts the pinned build in a folder searched before `C:\ffmpeg\bin` and PATH.
 - With clips on (`OBS:RecordingEnabled`), spectate logs one error at start when either tool cannot be found.
 
-Clips find the tools with `FfmpegLocator`, first match wins: `Clips:FfmpegDirectory` (empty by default), then the `deps install` folder, then `C:\ffmpeg\bin`, then PATH. ASA-SERVER also has the hand-installed 9.0.2 full build at `C:\ffmpeg\bin` (on the user PATH); leave it, and do not install a winget or chocolatey build over it. A `-version` line that does not start with `ffmpeg version 9.0.2` is not the pinned build.
+Clips find the tools with `FfmpegLocator`, first match wins: `Clips:FfmpegDirectory` (empty by default), then the `deps install` folder, then `C:\ffmpeg\bin`, then PATH. TOWER-DEV also has the hand-installed 9.0.2 full build at `C:\ffmpeg\bin` (on the user PATH); leave it, and do not install a winget or chocolatey build over it. A `-version` line that does not start with `ffmpeg version 9.0.2` is not the pinned build.
 
 To move to a new build: download the new asset once, `Get-FileHash -Algorithm SHA256` it, and change `version`, `url`, `size`, and `sha256` in `dependencies.json` together. Update the version named here, in `AGENTS.md`, and in the `heroes-replay-cli` skill (`AgentDocsTests` checks them). Machines pick it up on the next release install.
 
