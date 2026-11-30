@@ -30,7 +30,7 @@ This account is **SERVICE_ACCOUNT**. It cannot see vault `Private`. Do not use d
 ## New machine (clone / pull)
 
 1. Install Git, .NET 10 SDK, and 1Password CLI (`winget install --exact Git.Git Microsoft.DotNet.SDK.10 AgileBits.1Password.CLI`). Open a new shell so `op` is on PATH.
-2. Clone into **`C:\heroesreplay\HeroesReplay`** (the layout in `AGENTS.md`; the bootstrap and `Location` defaults assume `C:\heroesreplay`). OBS asset paths in `obs/Default.json` are relative, and heroesreplay rewrites them to the checkout when OBS is closed. `git clone https://github.com/HeroesReplay/HeroesReplay.git C:\heroesreplay\HeroesReplay`
+2. Clone into **`C:\Projects\HeroesReplay\HeroesReplay`** (the layout in `AGENTS.md`; the bootstrap and `Location` defaults keep runtime state under `C:\heroesreplay`). OBS asset paths in `obs/Default.json` are relative, and heroesreplay rewrites them to the checkout when OBS is closed. `git clone https://github.com/HeroesReplay/HeroesReplay.git C:\Projects\HeroesReplay\HeroesReplay`
 3. Set the service-account token **once** at User scope (paste the `ops_` value; do not commit it):
 
 ```powershell

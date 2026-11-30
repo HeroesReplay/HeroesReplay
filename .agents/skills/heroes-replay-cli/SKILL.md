@@ -158,7 +158,7 @@ Production (`DESKTOP-8SJEK72`, in scheduled downtime for the first switch): run 
 
 ## Secrets
 
-Skill `op-service-account`. Clone to `C:\heroesreplay\HeroesReplay`. `pwsh -File tools/bootstrap-workstation.ps1` creates Data/Replays dirs, copies the OBS collection, installs the OBS profile template only when none exists, fills secrets, installs git hooks. Live file `src/HeroesReplay.CLI/appsettings.secrets.json` (gitignored). `BindSettings` runs `SecretResolver.Apply`. Env prefix `HEROES_REPLAY_`. Do not log resolved tokens. Layout: `AGENTS.md` Environments.
+Skill `op-service-account`. Clone to `C:\Projects\HeroesReplay\HeroesReplay`. `pwsh -File tools/bootstrap-workstation.ps1` creates Data/Replays dirs, copies the OBS collection, installs the OBS profile template only when none exists, fills secrets, installs git hooks. Live file `src/HeroesReplay.CLI/appsettings.secrets.json` (gitignored). `BindSettings` runs `SecretResolver.Apply`. Env prefix `HEROES_REPLAY_`. Do not log resolved tokens. Layout: `AGENTS.md` Environments.
 
 ## Config load
 

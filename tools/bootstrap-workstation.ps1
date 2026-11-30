@@ -123,7 +123,7 @@ if (Test-Path $hooks) {
 }
 
 Write-Host 'Layout:'
-Write-Host '  C:\heroesreplay\HeroesReplay     git clone'
+Write-Host '  C:\Projects\HeroesReplay\HeroesReplay  git clone (C:\heroesreplay holds runtime state only)'
 Write-Host '  C:\heroesreplay\Battle.net       Battle.net.exe (winget --location)'
 Write-Host '  C:\heroesreplay\Replays          spectate file queue'
 Write-Host '  C:\heroesreplay\Data\Standard    Heroes Profile downloads'
