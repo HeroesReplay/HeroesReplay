@@ -73,8 +73,8 @@ public sealed class NetshGameFirewall : IGameFirewall
         this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
         this.isElevated = isElevated ?? throw new ArgumentNullException(nameof(isElevated));
         this.run = run ?? throw new ArgumentNullException(nameof(run));
-        this.startRuleTask =
-            startRuleTask ?? throw new ArgumentNullException(nameof(startRuleTask));
+        this.startRuleTask = startRuleTask
+            ?? throw new ArgumentNullException(nameof(startRuleTask));
         this.wait = wait ?? throw new ArgumentNullException(nameof(wait));
     }
 
@@ -149,7 +149,9 @@ public sealed class NetshGameFirewall : IGameFirewall
         }
 
         var requested = missing
-            .Where(i => !reported.ContainsKey("task|" + NormalizeProgramPath(outcomes[i].ProgramPath)))
+            .Where(i =>
+                !reported.ContainsKey("task|" + NormalizeProgramPath(outcomes[i].ProgramPath))
+            )
             .ToList();
         bool started = requested.Count > 0 && startRuleTask();
         if (started)

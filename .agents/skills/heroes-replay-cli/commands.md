@@ -285,6 +285,7 @@ Report whether Variables.txt and AhliObs match the spectator preset.
 
 Add an inbound Windows Firewall rule for each installed Heroes client exe. Needs an elevated shell; spectate itself does not. --install-task also registers the HeroesReplay-firewall task, which spectate starts unelevated to add the rule for a new client build, so Windows never asks.
 
+- **Options:** `--install-task`, `--remove-task`
 - **Before:** An elevated shell (the only command that needs one).
 - **Changes:** Adds the inbound rule `HeroesReplay inbound Base<build>` for each installed client exe that no enabled Allow rule covers; replaces duplicates of its own rule. `--install-task` also registers the `HeroesReplay-firewall` scheduled task (SYSTEM, at startup and logon, startable by this user without UAC), which spectate starts unelevated when a client build has no rule; `--remove-task` deletes it and adds nothing.
 - **Exit:** 0 when every installed client has an Allow rule (or the task was deleted), 1 when not elevated, the task could not be registered or deleted, or a rule could not be added.

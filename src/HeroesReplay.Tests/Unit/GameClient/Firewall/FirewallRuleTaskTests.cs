@@ -54,7 +54,10 @@ public class FirewallRuleTaskTests
     {
         string script = FirewallRuleTask.Script(GameDirectory);
 
-        Assert.Contains(@"$versions = 'C:\Program Files (x86)\Heroes of the Storm\Versions'", script);
+        Assert.Contains(
+            @"$versions = 'C:\Program Files (x86)\Heroes of the Storm\Versions'",
+            script
+        );
         Assert.Contains("'HeroesOfTheStorm_x64.exe'", script);
         Assert.Contains("'HeroesReplay inbound ' + $folder.Name", script);
         Assert.Contains("-Direction Inbound -Action Allow", script);
@@ -64,7 +67,10 @@ public class FirewallRuleTaskTests
     [Fact]
     public void Script_QuotesASingleQuoteInThePath()
     {
-        Assert.Contains(@"'C:\Games\O''Brien\Versions'", FirewallRuleTask.Script(@"C:\Games\O'Brien"));
+        Assert.Contains(
+            @"'C:\Games\O''Brien\Versions'",
+            FirewallRuleTask.Script(@"C:\Games\O'Brien")
+        );
     }
 
     [Fact]

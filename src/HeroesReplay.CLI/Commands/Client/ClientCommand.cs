@@ -164,9 +164,7 @@ public class ClientCommand : Command
         }
 
         System.Security.Principal.SecurityIdentifier user = System
-            .Security
-            .Principal
-            .WindowsIdentity.GetCurrent()
+            .Security.Principal.WindowsIdentity.GetCurrent()
             .User;
         string file = Path.Combine(
             Path.GetTempPath(),

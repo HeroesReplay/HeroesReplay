@@ -31,10 +31,7 @@ public static class FirewallRuleTask
     public static string Script(string gameInstallDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameInstallDirectory);
-        string versions = Path.Combine(
-            Path.GetFullPath(gameInstallDirectory),
-            "Versions"
-        );
+        string versions = Path.Combine(Path.GetFullPath(gameInstallDirectory), "Versions");
         var script = new StringBuilder();
         script.AppendLine("$ErrorActionPreference = 'Stop'");
         script.AppendLine("$versions = " + PowerShellLiteral(versions));
