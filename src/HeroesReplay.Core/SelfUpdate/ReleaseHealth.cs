@@ -63,7 +63,7 @@ public static class ReleaseHealth
 
     /// <summary>
     /// Session outcomes that are the build's fault: no match clock (including a client that would
-    /// not open the replay, which ends <c>LoadTimedOut</c>), a crash or hang, a session that ran to
+    /// not open the replay, which ends <c>LoadTimedOut</c>), a crash, hang or stalled match, a session that ran to
     /// its end without a clock, or an exception from the launch.
     /// </summary>
     public static readonly IReadOnlySet<string> BuildFaults = new HashSet<string>(
@@ -73,6 +73,7 @@ public static class ReleaseHealth
         nameof(MatchOutcome.LoadTimedOut),
         nameof(MatchOutcome.ClientCrashed),
         nameof(MatchOutcome.ClientHung),
+        nameof(MatchOutcome.MatchStalled),
         nameof(MatchOutcome.Canceled),
         ReplaySession.ErrorOutcome,
     };

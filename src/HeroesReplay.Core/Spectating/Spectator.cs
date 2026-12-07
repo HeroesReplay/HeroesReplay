@@ -379,6 +379,7 @@ public class Spectator : ISpectator
                 {
                     missingProcessChecks = 0;
                     hungChecks = 0;
+                    EndIfMatchStalled();
                 }
 
                 TryEndAfterCore(clockRead);
@@ -532,6 +533,43 @@ public class Spectator : ISpectator
             );
             EndSession(matchClockSeen ? MatchOutcome.VerifiedCompleted : MatchOutcome.Canceled);
         }
+    }
+
+    /// <summary>
+    /// A responsive client whose started match stopped moving (a "Replay Desync!" menu) would
+    /// otherwise sit on screen forever: the hang check needs a frozen window, and the end-screen
+    /// checks need the parsed core to be near.
+    /// </summary>
+    private void EndIfMatchStalled()
+    {
+        TimeSpan core = Data?.CoreKilled ?? TimeSpan.Zero;
+        bool nearEnd = core > TimeSpan.Zero && Timer + TimeSpan.FromMinutes(3) >= core;
+        bool endingOrEnded =
+            nearEnd
+            || endScreenSeen
+            || endScreenStarted != null
+            || CancelSessionSource.IsCancellationRequested;
+        TimeSpan limit = SessionWatch.StallLimit(settings.Spectate.MatchStallLimit);
+        if (
+            !SessionWatch.IsStalled(
+                State == State.TimerDetected,
+                endingOrEnded,
+                lastAdvancedHudAt,
+                DateTimeOffset.UtcNow,
+                limit
+            )
+        )
+        {
+            return;
+        }
+
+        logger.LogError(
+            "Match clock has not moved for {Limit} at HUD {Timer} (core {CoreKilled}) and the window still answers: the replay desynced or the client froze. Ending session; the replay is deferred and the next one loads.",
+            limit,
+            Timer,
+            core
+        );
+        EndSession(MatchOutcome.MatchStalled);
     }
 
     private void EndSession(MatchOutcome reason)
