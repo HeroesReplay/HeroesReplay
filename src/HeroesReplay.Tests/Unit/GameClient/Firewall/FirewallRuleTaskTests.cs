@@ -63,7 +63,8 @@ public class FirewallRuleTaskTests
         Assert.Contains("-Direction Inbound -Action Allow", script);
         Assert.Contains("-Profile Any", script);
         Assert.Contains("Get-NetFirewallRule -Direction Inbound |", script);
-        Assert.Contains("Remove-NetFirewallRule -Name", script);
+        Assert.Contains("Remove-NetFirewallRule -DisplayName $group.Name", script);
+        Assert.Contains(FirewallRuleTask.LogFileName, script);
     }
 
     [Fact]

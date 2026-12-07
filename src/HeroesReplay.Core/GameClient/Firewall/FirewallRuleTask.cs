@@ -17,12 +17,15 @@ namespace HeroesReplay.Core.GameClient.Firewall;
 /// once: <c>heroesreplay client firewall --install-task</c>.
 /// <para>
 /// The action is a fixed PowerShell script (passed encoded) that only reads the game's
-/// <c>Versions</c> folder, so SYSTEM never runs a file the user can change.
+/// <c>Versions</c> folder, so SYSTEM never runs a file the user can change. It logs to <c>%ProgramData%\HeroesReplay\firewall-task.log</c>. A change to the script reaches a machine only when <c>--install-task</c> runs there again.
 /// </para>
 /// </summary>
 public static class FirewallRuleTask
 {
     public const string DefaultName = "HeroesReplay-firewall";
+
+    /// <summary>The task's log, under <c>%ProgramData%\HeroesReplay</c>, readable by every user.</summary>
+    public const string LogFileName = "firewall-task.log";
 
     /// <summary>
     /// The script the task runs. It applies the spectator's rule: any enabled inbound Allow rule
@@ -36,8 +39,18 @@ public static class FirewallRuleTask
         string exe = InstalledClientCatalog.ExeFileName;
         var script = new StringBuilder();
         script.AppendLine("$ErrorActionPreference = 'Stop'");
+        script.AppendLine("$log = Join-Path $env:ProgramData 'HeroesReplay\\" + LogFileName + "'");
+        script.AppendLine(
+            "New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null"
+        );
+        script.AppendLine(
+            "function Write-Log($text) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString('s') + ' ' + $text) }"
+        );
+        script.AppendLine("try {");
         script.AppendLine("$versions = " + PowerShellLiteral(versions));
-        script.AppendLine("if (-not (Test-Path -LiteralPath $versions)) { exit 0 }");
+        script.AppendLine(
+            "if (-not (Test-Path -LiteralPath $versions)) { Write-Log \"No $versions\"; exit 0 }"
+        );
 
         // One read of the rules and one of the program filters: a per-rule lookup takes seconds
         // on a store with many rules.
@@ -51,16 +64,22 @@ public static class FirewallRuleTask
                 + "' -and $inbound.ContainsKey($_.InstanceID) })"
         );
 
-        // Older builds added a copy of their rule on every launch: keep one of each.
+        // Older builds added a copy of their rule on every launch. Removing by name takes them all
+        // in one call; the loop below adds one back where no other rule allows the exe.
         script.AppendLine(
-            "$copies = @($filters | Where-Object { $inbound[$_.InstanceID].DisplayName -like 'HeroesReplay inbound *' } | Group-Object { $inbound[$_.InstanceID].DisplayName + '|' + $_.Program } | Where-Object Count -gt 1 | ForEach-Object { $_.Group | Select-Object -Skip 1 })"
+            "$duplicated = @($filters | ForEach-Object { $inbound[$_.InstanceID].DisplayName } | Where-Object { $_ -like 'HeroesReplay inbound *' } | Group-Object | Where-Object Count -gt 1)"
         );
+        script.AppendLine("foreach ($group in $duplicated) {");
+        script.AppendLine("  Remove-NetFirewallRule -DisplayName $group.Name");
         script.AppendLine(
-            "if ($copies.Count -gt 0) { Remove-NetFirewallRule -Name @($copies | ForEach-Object { $_.InstanceID }) }"
+            "  Write-Log \"Removed $($group.Count) copies of '$($group.Name)'\""
         );
+        script.AppendLine("}");
+        script.AppendLine("$removed = @($duplicated | ForEach-Object { $_.Name })");
         script.AppendLine("$allowed = @{}");
         script.AppendLine("foreach ($filter in $filters) {");
         script.AppendLine("  $rule = $inbound[$filter.InstanceID]");
+        script.AppendLine("  if ($removed -contains $rule.DisplayName) { continue }");
         script.AppendLine(
             "  if ($rule.Action -eq 'Allow' -and $rule.Enabled -eq 'True') { $allowed[[Environment]::ExpandEnvironmentVariables($filter.Program).ToLowerInvariant()] = $true }"
         );
@@ -74,6 +93,12 @@ public static class FirewallRuleTask
         script.AppendLine(
             "  New-NetFirewallRule -DisplayName ('HeroesReplay inbound ' + $folder.Name) -Direction Inbound -Action Allow -Program $exe -Profile Any | Out-Null"
         );
+        script.AppendLine("  Write-Log \"Allowed $exe\"");
+        script.AppendLine("}");
+        script.AppendLine("Write-Log \"Checked $versions\"");
+        script.AppendLine("} catch {");
+        script.AppendLine("  Write-Log (\"Failed: \" + $_)");
+        script.AppendLine("  exit 1");
         script.AppendLine("}");
         return script.ToString();
     }
