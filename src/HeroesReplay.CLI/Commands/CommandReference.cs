@@ -272,9 +272,9 @@ public static class CommandReference
         ),
         new(
             "client firewall",
-            "An elevated shell (the only command that needs one).",
-            "Adds the inbound rule `HeroesReplay inbound Base<build>` for each installed client exe that no enabled Allow rule covers; replaces duplicates of its own rule.",
-            "0 when every installed client has an Allow rule, 1 when not elevated or a rule could not be added."
+            "An elevated shell, for adding rules itself or for `--install-task`/`--remove-task` (the only command that needs one). Unelevated it starts the installed `HeroesReplay-firewall` task.",
+            "Adds the inbound rule `HeroesReplay inbound Base<build>` for each installed client exe that no enabled Allow rule covers; replaces duplicates of its own rule. `--install-task` also registers the `HeroesReplay-firewall` scheduled task (SYSTEM, at startup and logon, startable by this user without UAC), which spectate starts unelevated when a client build has no rule; `--remove-task` deletes it and adds nothing.",
+            "0 when every installed client has an Allow rule (or the task was deleted), 1 when a client still has no Allow rule (unelevated without the task, or a rule could not be added), or when `--install-task`/`--remove-task` is not elevated or fails."
         ),
         new(
             "otel up",
