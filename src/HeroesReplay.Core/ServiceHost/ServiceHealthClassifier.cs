@@ -123,6 +123,7 @@ public static class ServiceHealthClassifier
             SessionsWithoutProgress = heartbeat?.SessionsWithoutProgress,
             LastOutcome = heartbeat?.LastOutcome,
             LaunchingSince = heartbeat?.LaunchingSince,
+            MatchSince = heartbeat?.MatchSince,
             StreamHoldSince = heartbeat?.StreamHoldSince,
             StreamHoldReason = heartbeat?.StreamHoldReason,
             SessionOutcomes = heartbeat?.SessionOutcomes,
@@ -252,6 +253,29 @@ public static class ServiceHealthClassifier
             launchAge = launchingFor;
         }
 
+        // A match on screen whose clock stopped while the role still answers: a desync menu or
+        // any other client fault its own checks missed. Progress since the match began resets it.
+        TimeSpan matchStallLimit = settings.MatchStallThreshold(role);
+        TimeSpan? matchStallAge = null;
+        if (
+            matchStallLimit > TimeSpan.Zero
+            && launchAge == null
+            && heartbeat.StreamHoldSince == null
+            && heartbeat.Readiness != ServiceReadiness.Stopping
+            && heartbeat.MatchSince is DateTimeOffset matchSince
+            && Age(
+                now,
+                heartbeat.LastSuccessfulWorkAt is DateTimeOffset worked && worked > matchSince
+                    ? worked
+                    : matchSince
+            )
+                is TimeSpan stillFor
+            && stillFor > matchStallLimit
+        )
+        {
+            matchStallAge = stillFor;
+        }
+
         // The runtime this process loaded is gone (#450): every runtime library it loads from now
         // on fails, so it says so before anything else. A stalled launch still wins: its kill is
         // the restart, and a stalled spectate never reaches the end of its replay.
@@ -259,6 +283,7 @@ public static class ServiceHealthClassifier
             heartbeat.Runtime != null
             && heartbeat.Readiness != ServiceReadiness.Stopping
             && launchAge == null
+            && matchStallAge == null
         )
         {
             TimeSpan? servicedFor = Age(now, heartbeat.Runtime.Since);
@@ -315,6 +340,21 @@ public static class ServiceHealthClassifier
             ) with
             {
                 CauseCode = ServiceHealthCodes.SpectateLaunchStalled,
+            };
+        }
+
+        if (matchStallAge is TimeSpan stuckFor)
+        {
+            return With(
+                health,
+                ServiceRoleState.Degraded,
+                $"A match has been on screen for {Describe(stuckFor)} with no match progress while {role} still answers (the match clock stopped: a desync menu or a frozen client; limit {Describe(matchStallLimit)})."
+                    + LastError(heartbeat, now),
+                $"A supervisor restarts {role} within its restart budget, which closes Heroes and leaves OBS alone. Read the {role} log for the last HUD Time. Without a supervisor, "
+                    + RestartStack
+            ) with
+            {
+                CauseCode = ServiceHealthCodes.SpectateMatchStalled,
             };
         }
 

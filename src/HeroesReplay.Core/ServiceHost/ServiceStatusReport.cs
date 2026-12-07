@@ -58,6 +58,13 @@ public static class ServiceHealthCodes
     public const string SpectateLaunchStalled = "spectate.launch_stalled";
 
     /// <summary>
+    /// The cause of a degraded spectate role that the supervisor restarts: a match was on screen
+    /// and made no match progress for <c>ServiceHealth:SpectateMatchStallThreshold</c>. The role
+    /// still answers, so only this restarts it. The restart closes Heroes; OBS is left alone.
+    /// </summary>
+    public const string SpectateMatchStalled = "spectate.match_stalled";
+
+    /// <summary>
     /// A ready spectate that holds the next replay because the desired stream is not live (#396).
     /// It is not spectate failure: no match progress is expected, and the supervisor leaves it.
     /// </summary>
@@ -130,6 +137,9 @@ public sealed record ServiceRoleHealth
 
     /// <summary>Spectate: when the current launch and loading phase began. Null outside it.</summary>
     public DateTimeOffset? LaunchingSince { get; init; }
+
+    /// <summary>Spectate: when the current match's clock first read. Null outside a match.</summary>
+    public DateTimeOffset? MatchSince { get; init; }
 
     /// <summary>Spectate: when it began holding the next replay for a stream that is down (#396).</summary>
     public DateTimeOffset? StreamHoldSince { get; init; }

@@ -851,4 +851,34 @@ public class ObsCollectionBundleTests
 
         throw new FileNotFoundException("heroes-replay.slnx");
     }
+
+    [Theory]
+    [InlineData("C:/heroesreplay/HeroesReplay/obs/hots-logo.png")]
+    [InlineData("C:/Projects/HeroesReplay/HeroesReplay/obs/hots-logo.png")]
+    [InlineData(@"C:\\Projects\\HeroesReplay\\HeroesReplay\\obs\\hots-logo.png")]
+    public void Rewrite_MovesEitherCheckoutLocationToTheInstall(string checkoutFile)
+    {
+        string json = $$"""
+            { "sources": [ { "name": "logo", "id": "image_source", "settings": { "file": "{{checkoutFile}}" } } ] }
+            """;
+
+        Assert.True(ObsCollectionPaths.ContainsCheckoutPath(json));
+
+        string rewritten = ObsCollectionPaths.Rewrite(
+            json,
+            @"C:\heroesreplay\app\obs",
+            @"C:\heroesreplay\Data"
+        );
+
+        Assert.False(ObsCollectionPaths.ContainsCheckoutPath(rewritten));
+        using JsonDocument document = JsonDocument.Parse(rewritten);
+        Assert.Equal(
+            "C:/heroesreplay/app/obs/hots-logo.png",
+            document
+                .RootElement.GetProperty("sources")[0]
+                .GetProperty("settings")
+                .GetProperty("file")
+                .GetString()
+        );
+    }
 }

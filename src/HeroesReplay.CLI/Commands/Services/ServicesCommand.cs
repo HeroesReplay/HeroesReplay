@@ -17,6 +17,7 @@ using HeroesReplay.Core.Retention;
 using HeroesReplay.Core.SelfUpdate;
 using HeroesReplay.Core.ServiceHost;
 using HeroesReplay.Core.ServiceHost.Logs;
+using HeroesReplay.Core.ServiceHost.Refresh;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Status;
 using HeroesReplay.Core.Telemetry;
@@ -37,6 +38,8 @@ public class ServicesCommand : Command
         Subcommands.Add(EnsureCommand());
         Subcommands.Add(StopCommand());
         Subcommands.Add(ShutdownCommand());
+        Subcommands.Add(RefreshCommand());
+        Subcommands.Add(InstallObsUpdateTaskCommand());
         Subcommands.Add(StatusCommand());
         Subcommands.Add(SuperviseCommand());
         Subcommands.Add(ResetCommand());
@@ -1059,6 +1062,188 @@ public class ServicesCommand : Command
                 StopSupervisor = StopSupervisor,
             }
         );
+
+    private static Command RefreshCommand()
+    {
+        var command = new Command(
+            "refresh",
+            "Give the whole stack fresh processes: everything `services shutdown` does without a power action (every role, the supervisor, the game, then OBS's stream and recording stopped and OBS closed), stop the Aspire dashboard, update OBS through the elevated task when StackRefresh:ObsUpdateTask names one, then start the stack again through the HeroesReplay-live task (else `services start --supervise`). Spectate starts OBS and the stream again. Spectate runs this itself between replays about every StackRefresh:Interval (30 days) when StackRefresh:Enabled; by hand it ends a live stream for a minute or two. --check only prints when the next one is due. Exit 1 when something did not stop or close cleanly, the OBS update failed, or the stack did not start."
+        );
+        var afterPid = new Option<int>("--after-pid")
+        {
+            Description = "Wait for this process (the spectate that handed off) to exit first.",
+        };
+        var reason = new Option<string>("--reason")
+        {
+            Description = "Recorded in stack-refresh.json: scheduled (spectate) or manual.",
+            DefaultValueFactory = _ => "manual",
+        };
+        var check = new Option<bool>("--check")
+        {
+            Description = "Print the schedule (last refresh, next due) and change nothing.",
+        };
+        command.Options.Add(afterPid);
+        command.Options.Add(reason);
+        command.Options.Add(check);
+        command.SetAction(
+            (parseResult, cancellationToken) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                StackRefreshSettings settings =
+                    ServiceCollectionExtensions.LoadStackRefreshSettings();
+                if (parseResult.GetValue(check))
+                {
+                    return Task.FromResult(PrintRefreshSchedule(settings));
+                }
+
+                OBSSettings obs = ServiceCollectionExtensions.LoadObsSettings();
+                Action<string> write = StackRefreshSteps.Writer(
+                    ServiceCollectionExtensions.LoadServiceLogSettings().ResolvedDirectory
+                );
+                StackRefreshOutcome outcome = new StackRefreshRun
+                {
+                    Settings = settings,
+                    Load = () => StackRefreshState.Load(),
+                    Save = state => state.Save(),
+                    WaitForExit = ServiceObsOutputs.WaitForExit,
+                    StopStackAndObs = () =>
+                        new ServiceMachineShutdown
+                        {
+                            StopStack = StopStack,
+                            FindObs = ServiceObsOutputs.FindObs,
+                            StopObsOutputs = ServiceObsOutputs.Stop,
+                            CloseObs = ServiceObsOutputs.Close,
+                            WaitForExit = ServiceObsOutputs.WaitForExit,
+                            KillObs = ServiceObsOutputs.Kill,
+                            Write = write,
+                        }.Run(MachinePowerAction.None, TimeSpan.Zero, force: false),
+                    StopStack = StopStack,
+                    StopDashboard = AspireDashboardHost.StopRunning,
+                    ObsVersion = () => StackRefreshSteps.ObsVersion(obs.ExecutablePath),
+                    UpdateObs = StackRefreshSteps.RunObsUpdate,
+                    ClearStopFile = () => ServiceStopFile.Clear(),
+                    StartStack = StackRefreshSteps.StartStack,
+                    Write = write,
+                }.Run(parseResult.GetValue(reason), parseResult.GetValue(afterPid));
+                return Task.FromResult(StackRefreshRun.ExitCode(outcome));
+            }
+        );
+        return command;
+    }
+
+    private static int PrintRefreshSchedule(StackRefreshSettings settings)
+    {
+        StackRefreshState state = StackRefreshState.Load();
+        StackRefreshDecision decision = StackRefreshSchedule.Evaluate(
+            DateTimeOffset.UtcNow,
+            state,
+            StackRefreshGate.OldestObsStart(),
+            settings
+        );
+        Console.WriteLine(
+            $"Scheduled stack refresh: {(settings.Enabled ? "on" : "off (StackRefresh:Enabled)")}, every {(settings.Interval.TotalDays >= 1 ? settings.Interval.TotalDays.ToString("0.#") + " days" : settings.Interval.ToString())}, OBS {(settings.RestartObs ? "restarted" : "left running")}"
+                + (
+                    string.IsNullOrWhiteSpace(settings.ObsUpdateTask)
+                        ? ", no OBS update."
+                        : $", OBS updated by task {settings.ObsUpdateTask}."
+                )
+        );
+        Console.WriteLine(
+            state.LastRefreshUtc is DateTimeOffset last
+                ? $"Last refresh: {last.ToLocalTime():yyyy-MM-dd HH:mm zzz} ({state.LastOutcome}, {state.LastReason}). {state.LastDetail}"
+                : "Last refresh: none recorded."
+        );
+        Console.WriteLine(
+            decision.Due ? $"Due now: {decision.Detail}."
+            : decision.NextDue is DateTimeOffset next
+                ? $"Next due: {next.ToLocalTime():yyyy-MM-dd HH:mm zzz} ({decision.Detail})."
+            : $"Next due: unknown ({decision.Detail})."
+        );
+        return 0;
+    }
+
+    private static Command InstallObsUpdateTaskCommand()
+    {
+        var command = new Command(
+            "install-obs-update-task",
+            "Register the elevated scheduled task the stack refresh starts to update OBS Studio while OBS is closed (`winget upgrade --id OBSProject.OBSStudio --silent`). Run it once from an administrator shell as the user the stack runs as: the task runs with highest privileges and has no trigger, and `schtasks /Run` from the unelevated stack starts it without a UAC prompt. Then set StackRefresh:ObsUpdateTask to its name. --remove deletes it."
+        );
+        var name = new Option<string>("--name")
+        {
+            Description = "Task name, as StackRefresh:ObsUpdateTask names it.",
+            DefaultValueFactory = _ => StackRefreshSettings.DefaultObsUpdateTaskName,
+        };
+        var remove = new Option<bool>("--remove") { Description = "Delete the task instead." };
+        command.Options.Add(name);
+        command.Options.Add(remove);
+        command.SetAction(
+            (parseResult, cancellationToken) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string task = parseResult.GetValue(name);
+                if (parseResult.GetValue(remove))
+                {
+                    return Task.FromResult(Schtasks("/Delete", "/TN", task, "/F"));
+                }
+
+                using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+                if (
+                    !new System.Security.Principal.WindowsPrincipal(identity).IsInRole(
+                        System.Security.Principal.WindowsBuiltInRole.Administrator
+                    )
+                )
+                {
+                    Console.Error.WriteLine(
+                        "Run this from an elevated (administrator) shell: the task runs with highest privileges, which only an administrator can register."
+                    );
+                    return Task.FromResult(1);
+                }
+
+                string winget = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Microsoft",
+                    "WindowsApps",
+                    "winget.exe"
+                );
+                if (!File.Exists(winget))
+                {
+                    Console.Error.WriteLine(
+                        $"winget was not found at {winget}. Install App Installer from the Microsoft Store first."
+                    );
+                    return Task.FromResult(1);
+                }
+
+                StackRefreshSettings settings =
+                    ServiceCollectionExtensions.LoadStackRefreshSettings();
+                string file = Path.Combine(
+                    Path.GetTempPath(),
+                    "heroesreplay-obs-update-" + Guid.NewGuid() + ".xml"
+                );
+                try
+                {
+                    File.WriteAllText(
+                        file,
+                        ObsUpdateTask.Xml(identity.Name, winget, settings.ObsUpdateTimeout),
+                        Encoding.Unicode
+                    );
+                    int code = Schtasks("/Create", "/TN", task, "/XML", file, "/F");
+                    if (code == 0)
+                    {
+                        Console.WriteLine(
+                            $"Task {task} runs `winget {ObsUpdateTask.WingetArguments}` as {identity.Name} with highest privileges, only when started. Set StackRefresh:ObsUpdateTask to \"{task}\" so the stack refresh starts it while OBS is closed. Try it now with OBS closed: `schtasks /Run /TN {task}`."
+                        );
+                    }
+
+                    return Task.FromResult(code);
+                }
+                finally
+                {
+                    File.Delete(file);
+                }
+            }
+        );
+        return command;
+    }
 
     private static Command ShutdownCommand()
     {

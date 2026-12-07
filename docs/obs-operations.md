@@ -20,7 +20,7 @@ How HeroesReplay installs, updates, checks, and drives OBS Studio on a machine, 
 | Recording path and container | The spectator, per recording | `SetRecordDirectory` (the replay's context folder) and `RecFormat2` (`OBS:RecordingFormat`) right before each `StartRecord`. |
 | Global audio devices | The machine | The collection has Desktop Audio only. Mic/Aux should be Disabled: an automated machine has no microphone. Spectate mutes any microphone it finds anyway ([Microphones](#microphones-314)), and `obs.mic_enabled` is an error while one is live. |
 | Stream service and key (`service.json`) | Operator secret | Never packaged, copied, logged, or returned by a tool. The tools report only the service type, the named service (`Twitch`), and whether a key is set. |
-| Twitch ingest arm (`%LOCALAPPDATA%\HeroesReplay\stream-armed`) | The machine | Ingest needs this arm and `OBS:StreamingEnabled`. `heroesreplay obs arm` / `disarm` / `status`. The live box is armed. ASA-SERVER is armed only for a stream proof; its OBS streams to a developer Twitch account. |
+| Twitch ingest arm (`%LOCALAPPDATA%\HeroesReplay\stream-armed`) | The machine | Ingest needs this arm and `OBS:StreamingEnabled`. `heroesreplay obs arm` / `disarm` / `status`. The live box is armed. TOWER-DEV is armed only for a stream proof; its OBS streams to a developer Twitch account. |
 
 ## The bundle manifest
 
@@ -97,7 +97,7 @@ The stream depends on OBS, so the supervisor (`services start --supervise`, `ser
 
   Any other collection is custom: an operator added or removed a scene or source. A custom collection is never replaced, and the output names the extra and missing names. A collection whose record says `Merged` (written by a merge, below) is managed only while its names equal that record.
 - **Template changed.** A managed collection is replaced with the new template. A managed collection with no record yet is replaced once by a release (`update install-obs`, which `apply-release.ps1` runs): equal names do not mean equal filters and settings, so an older build's collection is never taken for this template. `services start` and the spectator only update its paths and save no record, so they never replace an operator's collection that a release has not seen (#218).
-- **Template unchanged.** Only the asset and data paths are pointed at this install. Positions, volumes and filters that OBS saved are kept. Besides relative paths and the checkout's `C:\heroesreplay\HeroesReplay\obs`, the paths that move are any under a git worktree's `obs` folder (`...\worktrees\<name>\obs`), under a stable copy, and, when the stable copy is used, under this install's own `obs` folder (#330).
+- **Template unchanged.** Only the asset and data paths are pointed at this install. Positions, volumes and filters that OBS saved are kept. Besides relative paths and the checkout's `C:\Projects\HeroesReplay\HeroesReplay\obs` (or the older `C:\heroesreplay\HeroesReplay\obs`), the paths that move are any under a git worktree's `obs` folder (`...\worktrees\<name>\obs`), under a stable copy, and, when the stable copy is used, under this install's own `obs` folder (#330).
 - **Stable asset copies (`OBS:StableAssets`, #330).** On a dev box, builds run from short-lived git worktrees. A collection pointed at one showed missing images once the worktree was removed. With `OBS:StableAssets` (on in `appsettings.dev.json`; off in the base settings and prod), each update copies the install's OBS files to `%LOCALAPPDATA%\HeroesReplay\obs\assets\<bundle-hash>\` and points the collection there.
   - **Bundle hash.** It comes from the bundle's file list and SHA-256s: schema 2 manifest in a release; the plain list's files hashed in a source build.
   - **Copying.** A copy is made in a staging folder, every file is checked against its SHA-256, and only then is the folder renamed into place. A copy with a missing or wrong-size file is repaired.
@@ -229,11 +229,11 @@ Each machine owns its OBS profile. Start one with the OBS Auto-Configuration Wiz
 - **Recording container: fragmented MP4.** The spectator sets it before each recording, so the profile's own format does not decide it. See [Recording container](#recording-container-310).
 - **Encoder.** Whatever the machine's GPU does well: QSV on Intel, NVENC on NVIDIA, x264 as the fallback. It is reported, not validated.
 - **Recording path.** The spectator sets the recording folder for each replay with `SetRecordDirectory` before every `StartRecord`, so the profile's own path does not matter. `obs inspect` reports it (`GetRecordDirectory`, `recordDirectory`); between replays it is the last replay's context folder. It is not validated: no idle value is wrong.
-- **Stream.** Service Twitch with that machine's own key, set in OBS on that machine. The live box streams to `saltysadism`; ASA-SERVER streams to a developer Twitch account, so its test streams never touch the live channel.
+- **Stream.** Service Twitch with that machine's own key, set in OBS on that machine. The live box streams to `saltysadism`; TOWER-DEV streams to a developer Twitch account, so its test streams never touch the live channel.
 
 | Machine | Profile and collection | Streams | Records |
 | --- | --- | --- | --- |
-| ASA-SERVER (dev) | Its own, named by `OBS:ProfileName` and `OBS:SceneCollectionName` | Only for a stream proof, to the developer Twitch account: `OBS:StreamingEnabled` is false in dev, so a run sets `HEROES_REPLAY_OBS__StreamingEnabled=true` and the machine is armed | For tests: private `[TEST]` uploads or a dry run |
+| TOWER-DEV (dev) | Its own, named by `OBS:ProfileName` and `OBS:SceneCollectionName` | Only for a stream proof, to the developer Twitch account: `OBS:StreamingEnabled` is false in dev, so a run sets `HEROES_REPLAY_OBS__StreamingEnabled=true` and the machine is armed | For tests: private `[TEST]` uploads or a dry run |
 | DESKTOP-8SJEK72 (live) | Its own, named the same way | Yes: prod settings plus the arm | Yes |
 
 ### Recording container (#310)
@@ -270,8 +270,8 @@ Each machine owns its OBS profile. Start one with the OBS Auto-Configuration Wiz
   - `MatchClipExporter` probes and cuts the path OBS finalized (`FfmpegArguments.ProbeDuration` and `Cut`), with no container forced.
 
 **Before the next `master` release:**
-1. A private `[TEST]` YouTube upload of a fragmented MP4 recording from ASA-SERVER (dev is dry-run only).
-2. A Kill B check of that path on ASA-SERVER: a recording the spectator set to `fragmented_mp4`, with `obs-ffmpeg-mux` running, both processes killed, and then ffprobe and a clip cut.
+1. A private `[TEST]` YouTube upload of a fragmented MP4 recording from TOWER-DEV (dev is dry-run only).
+2. A Kill B check of that path on TOWER-DEV: a recording the spectator set to `fragmented_mp4`, with `obs-ffmpeg-mux` running, both processes killed, and then ffprobe and a clip cut.
 
 Prod gets the change only through a proven release. Its first recording after the release sets the profile, and that recording is already fragmented.
 

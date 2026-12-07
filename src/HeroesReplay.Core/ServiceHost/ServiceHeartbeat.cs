@@ -256,6 +256,9 @@ public sealed class ServiceHeartbeat : IDisposable
     /// <summary>Spectate left its launch phase (the report). No-op outside a service role.</summary>
     public static void RecordLaunchEnded() => Volatile.Read(ref current)?.LaunchEnded();
 
+    /// <summary>The current replay's match clock read for the first time. No-op outside a service role.</summary>
+    public static void RecordMatchStarted() => Volatile.Read(ref current)?.MatchStarted();
+
     /// <summary>
     /// Spectate holds the next replay while the desired stream is down (#396), or stopped holding
     /// (<paramref name="since"/> null). No-op outside a service role. See <see cref="StreamHold"/>.
@@ -288,12 +291,23 @@ public sealed class ServiceHeartbeat : IDisposable
         }
     }
 
+    /// <summary>A match is on screen from now until the session ends.</summary>
+    public void MatchStarted()
+    {
+        lock (gate)
+        {
+            report.MatchSince ??= time.GetUtcNow();
+        }
+    }
+
     /// <summary>The launch phase is over: the match clock moved, the report began, or the session ended.</summary>
     public void LaunchEnded()
     {
         lock (gate)
         {
             report.LaunchingSince = null;
+            // The report follows the match, so no match is on screen any more.
+            report.MatchSince = null;
         }
     }
 
@@ -370,6 +384,7 @@ public sealed class ServiceHeartbeat : IDisposable
         {
             report.LastOutcome = string.IsNullOrWhiteSpace(outcome) ? null : outcome;
             report.LaunchingSince = null;
+            report.MatchSince = null;
             report.SessionOutcomes ??= new Dictionary<string, int>(StringComparer.Ordinal);
             string key = report.LastOutcome ?? "None";
             report.SessionOutcomes[key] = report.SessionOutcomes.GetValueOrDefault(key) + 1;
@@ -459,6 +474,7 @@ public sealed class ServiceHeartbeat : IDisposable
                         ? null
                         : new Dictionary<string, int>(report.SessionOutcomes),
                 LaunchingSince = report.LaunchingSince,
+                MatchSince = report.MatchSince,
                 StreamHoldSince = report.StreamHoldSince,
                 StreamHoldReason = report.StreamHoldReason,
                 Concern =

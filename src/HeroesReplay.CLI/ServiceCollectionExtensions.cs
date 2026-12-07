@@ -40,6 +40,7 @@ using HeroesReplay.Core.Requests;
 using HeroesReplay.Core.SelfUpdate;
 using HeroesReplay.Core.ServiceHost;
 using HeroesReplay.Core.ServiceHost.Logs;
+using HeroesReplay.Core.ServiceHost.Refresh;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Spectating;
 using HeroesReplay.Core.Spectating.Capture;
@@ -219,6 +220,11 @@ public static class ServiceCollectionExtensions
     public static TelemetrySettings LoadTelemetrySettings() =>
         GetConfiguration().GetSection(TelemetrySettings.SectionName).Get<TelemetrySettings>()
         ?? new TelemetrySettings();
+
+    /// <summary>The effective <c>StackRefresh</c> section, for <c>services refresh</c>. No secret is resolved.</summary>
+    public static StackRefreshSettings LoadStackRefreshSettings() =>
+        GetConfiguration().GetSection(StackRefreshSettings.SectionName).Get<StackRefreshSettings>()
+        ?? new StackRefreshSettings();
 
     public static MachineHealthSettings LoadMachineHealthSettings() =>
         GetConfiguration().GetSection("MachineHealth").Get<MachineHealthSettings>()
@@ -594,6 +600,7 @@ public static class ServiceCollectionExtensions
             .AddSingleton<SpectateMemoryLog>()
             .AddSingleton<StreamHold>()
             .AddSingleton<RuntimeRestart>()
+            .AddSingleton<StackRefreshGate>()
             .AddSingleton<IEngine, Engine>()
             .AddSingleton<SpectatorStatusStore>()
             .AddConnectivityServices()

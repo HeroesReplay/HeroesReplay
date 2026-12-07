@@ -25,6 +25,12 @@ public interface IReplayProvider
     void Defer(LoadedReplay replay);
 
     /// <summary>
+    /// This replay cannot be watched (its match stalls on a desync every time): it leaves the
+    /// queue for good and is not written to spectated-ids. A provider without a quarantine defers it.
+    /// </summary>
+    void Quarantine(LoadedReplay replay) => Defer(replay);
+
+    /// <summary>
     /// The match was verified complete. Record the replay as spectated for the next process,
     /// durably, before the report scenes and the next replay start.
     /// </summary>

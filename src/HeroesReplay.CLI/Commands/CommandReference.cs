@@ -64,7 +64,7 @@ public static class CommandReference
     [
         new(
             "spectate file",
-            "Not elevated. Heroes of the Storm installed; a current-patch replay needs Battle.net signed in. OBS is optional. On ASA-SERVER only to prove a change (AGENTS.md phases). "
+            "Not elevated. Heroes of the Storm installed; a current-patch replay needs Battle.net signed in. OBS is optional. On TOWER-DEV only to prove a change (AGENTS.md phases). "
                 + LiveAsk,
             "Launches Battle.net, HeroesSwitcher and Heroes of the Storm, sends spectator keys, and writes `Data\\Contexts\\<id>` and `status.json`. With OBS it changes scenes and records (`OBS:RecordingEnabled`), and streams only with `OBS:StreamingEnabled` and the arm. A desired stream counts as live only when OBS reports it active, not reconnecting, with its bytes moving; one that stays reconnecting, or active with frozen bytes, past `OBS:StreamStuckAfter` (90 s) is stopped and started again, and a failed attempt waits 1, 2, then 5 min. Each attempt sends `StartStream` once and waits for it to end (`OBS:StreamStartTimeout`, 30 s), after a TCP connect to the ingest (`OBS:IngestPreflightTimeout`, 3 s; `obs.ingest_unreachable` sends no `StartStream`), and closes OBS's \"Failed to connect\" dialog after a failed start (`OBS:ConnectFailDialogTitle`). A start mid-match keeps the spectator's scene on air; only a start with no scene asked for, or the waiting scene asked for, shows the waiting scene. Every watchdog tick puts the spectator's scene back when OBS shows another one (#407). Between replays, while that stream is desired and not live, it loads no replay and holds on the waiting scene until the stream is live again, with no time limit (`Spectate:HoldWhileStreamDown`, phase `StreamHold` in `status.json`, #396). It mutes every microphone input (global Mic/Aux and audio input capture sources, never Desktop Audio) at each replay's session start and before it starts the stream (`OBS:MuteMicrophones`, #314). Before the first replay it sends `StopRecord` for a recording an earlier spectate claimed in `obs-recording.json` and left running, when that spectate is dead (pid and start time) and the duration matches the claim (#342); never the stream. Starts the Aspire dashboard when OTLP :4317 is down.",
             "0 after the queue has played. 1 on a parse error (`--player` not a BattleTag, a `--file` that does not exist) or when the engine stops on an unexpected error.",
@@ -272,9 +272,9 @@ public static class CommandReference
         ),
         new(
             "client firewall",
-            "An elevated shell (the only command that needs one).",
-            "Adds the inbound rule `HeroesReplay inbound Base<build>` for each installed client exe that no enabled Allow rule covers; replaces duplicates of its own rule.",
-            "0 when every installed client has an Allow rule, 1 when not elevated or a rule could not be added."
+            "An elevated shell, for adding rules itself or for `--install-task`/`--remove-task` (the only command that needs one). Unelevated it starts the installed `HeroesReplay-firewall` task.",
+            "Adds the inbound rule `HeroesReplay inbound Base<build>` for each installed client exe that no enabled Allow rule covers; replaces duplicates of its own rule. `--install-task` also registers the `HeroesReplay-firewall` scheduled task (SYSTEM, at startup and logon, startable by this user without UAC), which spectate starts unelevated when a client build has no rule; `--remove-task` deletes it and adds nothing.",
+            "0 when every installed client has an Allow rule (or the task was deleted), 1 when a client still has no Allow rule (unelevated without the task, or a rule could not be added), or when `--install-task`/`--remove-task` is not elevated or fails."
         ),
         new(
             "otel up",
@@ -392,7 +392,7 @@ public static class CommandReference
         ),
         new(
             "services start",
-            "No supervisor running in any session (with `--supervise`). On ASA-SERVER prove supervision with `--roles download,youtube` only. "
+            "No supervisor running in any session (with `--supervise`). On TOWER-DEV prove supervision with `--roles download,youtube` only. "
                 + LiveAsk,
             "Starts the roles as separate processes (spectate, twitch, download, youtube), updates the OBS collection paths while OBS is closed, starts the Aspire dashboard when needed, and with `--supervise` keeps this console as the supervisor. Never starts Twitch ingest.",
             "0 when every role is ready (with `--supervise`: when supervision ends). 1 on an unknown role, a running supervisor, or a role that did not start."
@@ -461,6 +461,18 @@ public static class CommandReference
             ]
         ),
         new(
+            "services refresh",
+            "Spectate runs it between replays when `StackRefresh:Enabled` and the refresh is due (prod: every 30 days). By hand it ends a live stream for a minute or two: on DESKTOP-8SJEK72 only in a scheduled downtime. `--check` is read only.",
+            "Writes `%LOCALAPPDATA%\\HeroesReplay\\stack-refresh.json` (attempt, outcome, OBS versions) and appends to `logs\\stack-refresh.log`. Waits for `--after-pid` to exit, then does what `services shutdown` does without a power action (the stack, then `StopStream`/`StopRecord` and OBS closed), stops the Aspire dashboard (`StackRefresh:RestartDashboard`), runs the OBS update task when `StackRefresh:ObsUpdateTask` names one and OBS closed, clears `services.stop`, and starts the stack again through `HeroesReplay-live` (else `services start --supervise`). The stack is started again even when something did not stop cleanly.",
+            "0 when everything stopped and closed, the OBS update (if any) succeeded and the stack started again. 1 otherwise (`partial` or `failed` in the state file). `--check` exits 0."
+        ),
+        new(
+            "services install-obs-update-task",
+            "Once, from an elevated shell, as the user the stack runs as. Needs winget.",
+            "Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-obs-update`: `winget upgrade --id OBSProject.OBSStudio --exact --silent` with highest privileges and no trigger, so the unelevated stack refresh can start it with `schtasks /Run` and no UAC prompt. Nothing uses it until `StackRefresh:ObsUpdateTask` names it.",
+            "0 when schtasks registered (or deleted) the task. 1 when the shell is not elevated, winget is missing, or schtasks failed."
+        ),
+        new(
             "services install-task",
             "Run once from the release install on the stream PC. No administrator rights.",
             "Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-live` that runs `services start --supervise` at logon, then warns when Windows would not log that user on by itself after a restart (the `check autostart` reasons).",
@@ -468,7 +480,7 @@ public static class CommandReference
         ),
         new(
             "obs arm",
-            "Only on the stream PC, or on ASA-SERVER for a stream proof.",
+            "Only on the stream PC, or on TOWER-DEV for a stream proof.",
             "Writes `%LOCALAPPDATA%\\HeroesReplay\\stream-armed`. OBS is not touched.",
             "0 when armed, 1 when the file could not be written."
         ),

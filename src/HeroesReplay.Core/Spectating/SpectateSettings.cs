@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HeroesReplay.Core.Spectating.Session;
 
 namespace HeroesReplay.Core.Spectating;
 
@@ -126,4 +127,13 @@ public class SpectateSettings
     /// a match already on screen is never interrupted. False plays on without the stream.
     /// </summary>
     public bool HoldWhileStreamDown { get; set; } = true;
+
+    /// <summary>
+    /// How long a started match may show no progress on the match clock, while the client window
+    /// still answers, before the session ends as <c>MatchStalled</c>: a "Replay Desync!" menu or a
+    /// frozen client. The client is closed, the replay is quarantined (it stalls again on every try), and the next replay loads. The
+    /// stream stays up. Not checked within 3 minutes of the parsed core, where a stopped clock is the
+    /// end screen. Zero or less means the default, 3 minutes.
+    /// </summary>
+    public TimeSpan MatchStallLimit { get; set; } = SessionWatch.DefaultMatchStallLimit;
 }

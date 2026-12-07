@@ -12,6 +12,7 @@ using HeroesReplay.Core.Replays;
 using HeroesReplay.Core.Requests;
 using HeroesReplay.Core.SelfUpdate;
 using HeroesReplay.Core.ServiceHost;
+using HeroesReplay.Core.ServiceHost.Refresh;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Spectating.Session;
 using HeroesReplay.Core.Status;
@@ -36,6 +37,7 @@ public class Engine : IEngine
     private readonly SpectateMemoryLog memoryLog;
     private readonly StreamHold streamHold;
     private readonly RuntimeRestart runtimeRestart;
+    private readonly StackRefreshGate stackRefresh;
     private readonly Dictionary<int, int> frontAttempts = new();
     private LoadedReplay preparedNext;
 
@@ -52,7 +54,8 @@ public class Engine : IEngine
         IReleaseUpdateGate releaseUpdate,
         SpectateMemoryLog memoryLog = null,
         StreamHold streamHold = null,
-        RuntimeRestart runtimeRestart = null
+        RuntimeRestart runtimeRestart = null,
+        StackRefreshGate stackRefresh = null
     )
         : this(
             logger,
@@ -68,7 +71,8 @@ public class Engine : IEngine
             heartbeat: null,
             memoryLog,
             streamHold,
-            runtimeRestart
+            runtimeRestart,
+            stackRefresh
         ) { }
 
     /// <summary>
@@ -78,7 +82,8 @@ public class Engine : IEngine
     /// <paramref name="streamHold"/> holds the next replay while the desired stream is down
     /// (#396). Null never holds. <paramref name="runtimeRestart"/> stops spectate between replays
     /// once the .NET runtime it loaded was serviced and a supervisor will start it again (#450).
-    /// Null never does.
+    /// Null never does. <paramref name="stackRefresh"/> hands the machine to `services refresh`
+    /// between replays once the scheduled stack refresh is due. Null never does.
     /// </summary>
     internal Engine(
         ILogger<Engine> logger,
@@ -94,7 +99,8 @@ public class Engine : IEngine
         ServiceHeartbeat heartbeat,
         SpectateMemoryLog memoryLog = null,
         StreamHold streamHold = null,
-        RuntimeRestart runtimeRestart = null
+        RuntimeRestart runtimeRestart = null,
+        StackRefreshGate stackRefresh = null
     )
     {
         this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -115,6 +121,7 @@ public class Engine : IEngine
         this.memoryLog = memoryLog;
         this.streamHold = streamHold;
         this.runtimeRestart = runtimeRestart;
+        this.stackRefresh = stackRefresh;
     }
 
     public async Task<bool> RunAsync()
@@ -209,6 +216,16 @@ public class Engine : IEngine
             ReturnPreparedNext();
             logger.LogInformation(
                 "Stopping before the next replay so the supervisor starts spectate again on the current .NET runtime."
+            );
+            return false;
+        }
+
+        // The same between replays: an idle stack (empty queue, outage, a hold) is refreshed too.
+        if (stackRefresh?.Due() == true && HandOffRefresh())
+        {
+            ReturnPreparedNext();
+            logger.LogInformation(
+                "Stopping before the next replay for the scheduled stack refresh."
             );
             return false;
         }
@@ -344,6 +361,20 @@ public class Engine : IEngine
                         loadedReplay.ReplayId,
                         recovery
                     );
+                    return true;
+                }
+
+                // A match that stalled (a desync) stalls at the same moment on every try, so a
+                // retry only freezes the stream again. It leaves the queue for good.
+                if (gameManager.LastOutcome == MatchOutcome.MatchStalled)
+                {
+                    if (loadedReplay.ReplayId is int stalledId)
+                    {
+                        frontAttempts.Remove(stalledId);
+                    }
+
+                    gameManager.ReleaseClientAfterDefer();
+                    replayProvider.Quarantine(loadedReplay);
                     return true;
                 }
 
@@ -525,7 +556,7 @@ public class Engine : IEngine
             return false;
         }
 
-        return runtimeRestart?.Due() == true;
+        return runtimeRestart?.Due() == true || stackRefresh?.Due() == true;
     }
 
     /// <summary>
@@ -560,9 +591,35 @@ public class Engine : IEngine
         }
 
         connectivityWatchdog.KeepStreamThroughRestart(false);
-        return HandOffRuntime()
-            ? "the supervisor starts spectate again on the current .NET runtime"
-            : null;
+        if (HandOffRuntime())
+        {
+            return "the supervisor starts spectate again on the current .NET runtime";
+        }
+
+        return HandOffRefresh() ? "the scheduled stack refresh can restart everything" : null;
+    }
+
+    /// <summary>
+    /// The scheduled stack refresh: `services refresh` takes over, the stop file ends the
+    /// supervisor and the roles, and the stream stays on the waiting scene until the refresh
+    /// stops it over the websocket and closes OBS.
+    /// </summary>
+    private bool HandOffRefresh()
+    {
+        if (stackRefresh == null)
+        {
+            return false;
+        }
+
+        // Before the stop file exists: the refresh stops the stream itself, cleanly.
+        connectivityWatchdog.KeepStreamThroughRestart(true);
+        if (stackRefresh.HandOff())
+        {
+            return true;
+        }
+
+        connectivityWatchdog.KeepStreamThroughRestart(false);
+        return false;
     }
 
     /// <summary>

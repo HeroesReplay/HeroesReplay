@@ -41,6 +41,7 @@ public class ReplayRetryPlanTests
     [InlineData(MatchOutcome.VersionMismatch, true)]
     [InlineData(MatchOutcome.RegionUnavailable, false)]
     [InlineData(MatchOutcome.ClientHung, true)]
+    [InlineData(MatchOutcome.MatchStalled, true)]
     [InlineData(MatchOutcome.ClientCrashed, true)]
     public void ClosesClientAfterDefer_LeavesADownloadAndAMissingBuildAlone(
         MatchOutcome outcome,
@@ -62,6 +63,7 @@ public class ReplayRetryPlanTests
     [Theory]
     [InlineData(MatchOutcome.LoadTimedOut)]
     [InlineData(MatchOutcome.ClientHung)]
+    [InlineData(MatchOutcome.MatchStalled)]
     public void Decide_DefersAfterTheFrontBudgetSoTheNextReplayCanRun(MatchOutcome outcome)
     {
         Assert.Equal(

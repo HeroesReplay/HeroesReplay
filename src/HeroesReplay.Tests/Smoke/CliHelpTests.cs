@@ -443,6 +443,8 @@ public class CliHelpTests
         Command firewall = client.Subcommands.Single(c => c.Name == "firewall");
         Assert.Contains("elevated", firewall.Description);
         Assert.Empty(root.Parse("client firewall --help").Errors);
+        Assert.Empty(root.Parse("client firewall --install-task").Errors);
+        Assert.Empty(root.Parse("client firewall --remove-task").Errors);
     }
 
     [Fact]

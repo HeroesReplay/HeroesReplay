@@ -3,7 +3,7 @@ name: heroes-replay-obs
 description: >
   HeroesReplay's OBS operations and safety rules: who owns the collection, profile, stream key and
   arm; which commands only read OBS and which change it; the stream preflight; and what an agent
-  may do to OBS on ASA-SERVER (dev) versus DESKTOP-8SJEK72 (live). Use before touching OBS on
+  may do to OBS on TOWER-DEV (dev) versus DESKTOP-8SJEK72 (live). Use before touching OBS on
   either machine, changing obs/Default.json or the profile template, arming or disarming a
   machine, or diagnosing a stream or recording that did not start.
 ---
@@ -16,12 +16,12 @@ description: >
 
 1. **Find the machine** with `hostname`.
    - **`DESKTOP-8SJEK72`** is the live stream. Read only. Ask before stopping or restarting OBS, `heroesreplay`, or the game, and never experiment there.
-   - **`ASA-SERVER`** is the dev and pre-live box. Its OBS runs the same managed `HeroesReplay` collection as the live box.
+   - **`TOWER-DEV`** is the dev and pre-live box. Its OBS runs the same managed `HeroesReplay` collection as the live box.
 2. **Read before you change anything.** `heroesreplay obs status`, `obs inspect --output json` and `obs validate --output json` send only Get requests and never print the stream key.
 3. **Change OBS only through HeroesReplay's own paths**, never by hand on a managed collection. Adding or renaming a source by hand makes the collection custom (`obs.collection_custom`). A release still merges template changes into a custom collection where the operator only added scenes, sources, filters, or settings (#307); a changed or removed managed value, or a conflict, stops template updates until someone runs `obs apply --backup` with OBS closed.
    - A template change (`obs/Default.json`) reaches a machine through `services start` while OBS is closed, the spectator's live swap at `BeginSession`, or a release's `update install-obs`.
-   - Prove it on ASA-SERVER through that path, then check it with `obs validate` and `obs_screenshot`.
-   - On ASA-SERVER (`OBS:StableAssets`, on in dev) the collection points at a verified copy of the build's OBS files in `%LOCALAPPDATA%\HeroesReplay\obs\assets\<bundle-hash>\`, never at a git worktree, so removing a worktree leaves no missing images (#330). An `obs.file_missing` finding for a path in a removed worktree names the fix: close OBS, then run `services start` from a current build. That is a path-only update. Prod keeps `app\obs` (`docs/obs-operations.md`).
+   - Prove it on TOWER-DEV through that path, then check it with `obs validate` and `obs_screenshot`.
+   - On TOWER-DEV (`OBS:StableAssets`, on in dev) the collection points at a verified copy of the build's OBS files in `%LOCALAPPDATA%\HeroesReplay\obs\assets\<bundle-hash>\`, never at a git worktree, so removing a worktree leaves no missing images (#330). An `obs.file_missing` finding for a path in a removed worktree names the fix: close OBS, then run `services start` from a current build. That is a path-only update. Prod keeps `app\obs` (`docs/obs-operations.md`).
 
 ## Which commands change OBS
 
@@ -49,7 +49,7 @@ Twitch ingest starts only when **both** keys are present:
 
 The arm is machine-local and untracked, and no setting can move it, so a settings overlay alone cannot go live. Recording needs neither key. `obs status` (`--output json`: `obs.ingest_ready`, `obs.stream_not_armed`, `obs.streaming_disabled`) says which key is missing.
 
-ASA-SERVER streams only for a stream proof, and only to the developer Twitch account. Check its OBS stream service before going live: `obs inspect` shows the service type and whether a key is set, never the key.
+TOWER-DEV streams only for a stream proof, and only to the developer Twitch account. Check its OBS stream service before going live: `obs inspect` shows the service type and whether a key is set, never the key.
 
 ## Preflight: what stops a stream or a recording
 
@@ -61,7 +61,7 @@ ASA-SERVER streams only for a stream proof, and only to the developer Twitch acc
 
 ## Reading the live box
 
-Ask the Claude Code session on the stream PC (a Remote Control session) to run the installed exe from `C:\SaltySadism\app`, with `HEROES_REPLAY_ENV=prod` already set for the user. ASA-SERVER has had no SSH access to the stream PC since 2026-10-22:
+Ask the Claude Code session on the stream PC (a Remote Control session) to run the installed exe from `C:\SaltySadism\app`, with `HEROES_REPLAY_ENV=prod` already set for the user. TOWER-DEV has had no SSH access to the stream PC since 2026-10-22:
 
 ```powershell
 heroesreplay obs validate --output json

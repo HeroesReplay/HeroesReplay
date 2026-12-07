@@ -11,7 +11,16 @@ namespace HeroesReplay.Core.Obs.Collection;
 public static class ObsCollectionPaths
 {
     public const string CheckoutMarker = "heroesreplay/HeroesReplay";
-    private const string CheckoutPrefix = "C:/heroesreplay/HeroesReplay/obs";
+
+    /// <summary>
+    /// The <c>obs</c> folder of a git clone in a standard location: <c>C:\Projects\HeroesReplay\HeroesReplay</c>
+    /// on a dev machine, <c>C:\heroesreplay\HeroesReplay</c> on older machines. Both contain <see cref="CheckoutMarker"/>.
+    /// </summary>
+    private static readonly string[] CheckoutPrefixes =
+    [
+        "C:/Projects/HeroesReplay/HeroesReplay/obs",
+        "C:/heroesreplay/HeroesReplay/obs",
+    ];
     private const string DataPrefix = "C:/heroesreplay/Data";
 
     /// <summary>A path with a <c>worktrees\&lt;name&gt;\</c> folder in it (forward slashes).</summary>
@@ -556,7 +565,7 @@ public static class ObsCollectionPaths
         var parts = new List<string>();
         if (checkout)
         {
-            parts.Add("The collection still points at C:\\heroesreplay\\HeroesReplay.");
+            parts.Add("The collection still points at a HeroesReplay git checkout.");
         }
 
         if (!profileExists)
@@ -728,13 +737,16 @@ public static class ObsCollectionPaths
     {
         relative = null;
         string normalized = path.Replace('\\', '/');
-        if (!normalized.StartsWith(CheckoutPrefix, StringComparison.OrdinalIgnoreCase))
+        foreach (string prefix in CheckoutPrefixes)
         {
-            return false;
+            if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                relative = normalized.Substring(prefix.Length).TrimStart('/');
+                return relative.Length > 0 && IsRelativeAsset(relative);
+            }
         }
 
-        relative = normalized.Substring(CheckoutPrefix.Length).TrimStart('/');
-        return relative.Length > 0 && IsRelativeAsset(relative);
+        return false;
     }
 
     /// <summary>

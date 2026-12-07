@@ -18,6 +18,12 @@ public enum MatchOutcome
     Stopped,
     Canceled,
     AwardScreen,
+
+    /// <summary>
+    /// The match started, then its clock stopped while the window still answered (a
+    /// "Replay Desync!" menu or a frozen client), for longer than <c>Spectate:MatchStallLimit</c>.
+    /// </summary>
+    MatchStalled,
 }
 
 /// <summary>

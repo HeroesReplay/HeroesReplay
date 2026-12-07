@@ -434,6 +434,51 @@ public sealed class ReplayCacheProvider : IReplayProvider
         );
     }
 
+    /// <summary>
+    /// A replay whose match stalls (a desync) does so on every try, so it joins the quarantine
+    /// with the unreadable ones and never comes back. A viewer request is deferred instead, so its
+    /// redemption keeps its usual retries.
+    /// </summary>
+    public void Quarantine(LoadedReplay replay)
+    {
+        if (replay?.ReplayId is not int replayId || replayId <= 0)
+        {
+            return;
+        }
+
+        if (replay.RewardQueueItem?.Request != null || IsRequest(replay.FileInfo))
+        {
+            Defer(replay);
+            return;
+        }
+
+        if (staged?.ReplayId == replayId)
+        {
+            staged = null;
+        }
+
+        if (heldBackId == replayId)
+        {
+            heldBackId = null;
+        }
+
+        played.Add(replayId);
+        if (deferredUntil.Remove(replayId))
+        {
+            WriteDefers();
+        }
+
+        AppendQuarantine(replayId);
+        FocusSafely(
+            () => focus.Abandon(replay.FocusPick, "its replay was quarantined"),
+            replay.FocusPick != null
+        );
+        logger.LogWarning(
+            "Replay {ReplayId} is quarantined: its match stalled. It will not play again and is not marked spectated.",
+            replayId
+        );
+    }
+
     public void MarkSpectated(LoadedReplay replay)
     {
         if (replay?.ReplayId is not int replayId || replayId <= 0)

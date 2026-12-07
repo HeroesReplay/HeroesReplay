@@ -752,6 +752,16 @@ public sealed class ServiceSupervision
                 record.Pid
             );
         }
+        else if (health.CauseCode == ServiceHealthCodes.SpectateMatchStalled)
+        {
+            Logger.LogWarning(
+                "{Role} has a match on screen that stopped making progress [{Code}]: {Cause} Killing pid {Pid}; it restarts after its backoff and closes Heroes. OBS is left alone.",
+                role,
+                health.CauseCode,
+                health.Cause,
+                record.Pid
+            );
+        }
         else if (health.CauseCode == ServiceHealthCodes.RuntimeServiced)
         {
             Logger.LogWarning(

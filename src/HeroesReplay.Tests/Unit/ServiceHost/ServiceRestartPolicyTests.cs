@@ -309,6 +309,28 @@ public class ServiceRestartPolicyTests
         );
     }
 
+    [Fact]
+    public void AStalledMatch_IsKilledWithItsOwnReason_WithinTheBudget()
+    {
+        var ledger = new ServiceRoleRestarts { Role = "spectate" };
+        ServiceRoleHealth stalled = Stalled() with
+        {
+            CauseCode = ServiceHealthCodes.SpectateMatchStalled,
+            Cause = "A match has been on screen for 11m with no match progress.",
+        };
+
+        Assert.Equal(ServiceRestartAction.Kill, Decide(stalled, ledger, Now));
+        Assert.Equal(ServiceRestartPolicy.MatchStalledReason, ledger.DownReason);
+
+        var spent = new ServiceRoleRestarts { Role = "spectate" };
+        for (int i = 0; i < Defaults.Limit; i++)
+        {
+            spent.Recent.Add(Now.AddMinutes(-i));
+        }
+
+        Assert.Equal(ServiceRestartAction.None, Decide(stalled, spent, Now));
+    }
+
     private static ServiceRoleHealth Stalled() =>
         new()
         {

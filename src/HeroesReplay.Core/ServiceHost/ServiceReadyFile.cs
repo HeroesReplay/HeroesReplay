@@ -60,6 +60,12 @@ public sealed class ServiceReadyReport
     public DateTimeOffset? LaunchingSince { get; set; }
 
     /// <summary>
+    /// Spectate only: when the current replay's match clock first read. Null outside a match.
+    /// A match that then makes no match progress too long is <c>spectate.match_stalled</c>.
+    /// </summary>
+    public DateTimeOffset? MatchSince { get; set; }
+
+    /// <summary>
     /// Spectate only: when it began holding the next replay because the desired stream is not
     /// live (#396). Null outside a hold. A hold is not spectate failure: <c>services status</c>
     /// reports spectate ready with <c>spectate.stream_hold</c>, never degraded for the missing

@@ -34,7 +34,7 @@ The cost: a .NET security fix reaches production only when CI rebuilds the relea
 1. **Within 7 days of Patch Tuesday**, merge the SDK bump (`global.json`) and the `microsoft-extensions` group on `develop`.
    - `ci` builds, runs Unit and Smoke, packages the zip, and checks its `runtime.txt` (`tools/verify-release.ps1`).
    - With Native AOT, `ci` also runs the AOT build and its smoke (#460).
-2. **Prove it on ASA-SERVER**, then release `develop` to `master` (AGENTS.md Dev loop). The release notes name the runtime.
+2. **Prove it on TOWER-DEV**, then release `develop` to `master` (AGENTS.md Dev loop). The release notes name the runtime.
 3. **When the .NET release notes list a CVE**, do steps 1 and 2 within 72 hours of the release.
 
 Each month's release metadata says whether the release is a security release and lists its CVEs: `https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json` (`security`, `cve-list`, `release-notes`).
