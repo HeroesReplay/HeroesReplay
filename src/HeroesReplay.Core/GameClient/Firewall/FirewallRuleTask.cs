@@ -45,6 +45,7 @@ public static class FirewallRuleTask
             "function Write-Log($text) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString('s') + ' ' + $text) }"
         );
         script.AppendLine("try {");
+        script.AppendLine("Write-Log 'Started'");
         script.AppendLine("$versions = " + PowerShellLiteral(versions));
         script.AppendLine(
             "if (-not (Test-Path -LiteralPath $versions)) { Write-Log \"No $versions\"; exit 0 }"
@@ -62,20 +63,11 @@ public static class FirewallRuleTask
                 + "' -and $inbound.ContainsKey($_.InstanceID) })"
         );
 
-        // Older builds added a copy of their rule on every launch. Removing by name takes them all
-        // in one call; the loop below adds one back where no other rule allows the exe.
-        script.AppendLine(
-            "$duplicated = @($filters | ForEach-Object { $inbound[$_.InstanceID].DisplayName } | Where-Object { $_ -like 'HeroesReplay inbound *' } | Group-Object | Where-Object Count -gt 1)"
-        );
-        script.AppendLine("foreach ($group in $duplicated) {");
-        script.AppendLine("  Remove-NetFirewallRule -DisplayName $group.Name");
-        script.AppendLine("  Write-Log \"Removed $($group.Count) copies of '$($group.Name)'\"");
-        script.AppendLine("}");
-        script.AppendLine("$removed = @($duplicated | ForEach-Object { $_.Name })");
+        // Any enabled Allow rule counts, a duplicate copy included, so a new client gets its rule
+        // first, before the slow clean-up below.
         script.AppendLine("$allowed = @{}");
         script.AppendLine("foreach ($filter in $filters) {");
         script.AppendLine("  $rule = $inbound[$filter.InstanceID]");
-        script.AppendLine("  if ($removed -contains $rule.DisplayName) { continue }");
         script.AppendLine(
             "  if ($rule.Action -eq 'Allow' -and $rule.Enabled -eq 'True') { $allowed[[Environment]::ExpandEnvironmentVariables($filter.Program).ToLowerInvariant()] = $true }"
         );
@@ -91,6 +83,27 @@ public static class FirewallRuleTask
         );
         script.AppendLine("  Write-Log \"Allowed $exe\"");
         script.AppendLine("}");
+
+        // Older builds added a copy of their rule on every launch. Each removal takes about a
+        // second on a store with thousands of rules, so it keeps one copy at every step and a run
+        // that stops part way leaves the rest for the next.
+        script.AppendLine(
+            "$copies = @($filters | Where-Object { $inbound[$_.InstanceID].DisplayName -like 'HeroesReplay inbound *' } | Group-Object { $inbound[$_.InstanceID].DisplayName } | Where-Object Count -gt 1 | ForEach-Object { $_.Group | Select-Object -Skip 1 })"
+        );
+        script.AppendLine(
+            "if ($copies.Count -gt 0) { Write-Log \"Removing $($copies.Count) duplicate HeroesReplay rules\" }"
+        );
+        script.AppendLine("$done = 0");
+        script.AppendLine("foreach ($copy in $copies) {");
+        script.AppendLine("  Remove-NetFirewallRule -Name $copy.InstanceID");
+        script.AppendLine("  $done++");
+        script.AppendLine(
+            "  if ($done % 100 -eq 0) { Write-Log \"Removed $done of $($copies.Count)\" }"
+        );
+        script.AppendLine("}");
+        script.AppendLine(
+            "if ($copies.Count -gt 0) { Write-Log \"Removed $($copies.Count) duplicate HeroesReplay rules\" }"
+        );
         script.AppendLine("Write-Log \"Checked $versions\"");
         script.AppendLine("} catch {");
         script.AppendLine("  Write-Log (\"Failed: \" + $_)");
@@ -153,7 +166,7 @@ public static class FirewallRuleTask
         xml.AppendLine("    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>");
         xml.AppendLine("    <AllowStartOnDemand>true</AllowStartOnDemand>");
         xml.AppendLine("    <StartWhenAvailable>true</StartWhenAvailable>");
-        xml.AppendLine("    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>");
+        xml.AppendLine("    <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>");
         xml.AppendLine("    <Enabled>true</Enabled>");
         xml.AppendLine("  </Settings>");
         xml.AppendLine("  <Actions Context=\"Author\">");
