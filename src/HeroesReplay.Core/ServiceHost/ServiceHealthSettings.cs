@@ -63,6 +63,24 @@ public sealed class ServiceHealthSettings
     public TimeSpan SpectateLaunchStallThreshold { get; set; } =
         DefaultSpectateLaunchStallThreshold;
 
+    public static readonly TimeSpan DefaultSpectateMatchStallThreshold = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Spectate is degraded (<c>spectate.match_stalled</c>) and the supervisor restarts it, which
+    /// closes Heroes, once a match on screen has gone this long without match progress while the
+    /// role still answers: a client fault the role's own checks (<c>Spectate:MatchStallLimit</c>,
+    /// the hang check) did not end. OBS is left alone. Zero or less means the default, 10 minutes.
+    /// </summary>
+    public TimeSpan SpectateMatchStallThreshold { get; set; } = DefaultSpectateMatchStallThreshold;
+
+    /// <summary>How long a match on screen may go without match progress. Zero for other roles.</summary>
+    public TimeSpan MatchStallThreshold(string role) =>
+        string.Equals(role, "spectate", StringComparison.OrdinalIgnoreCase)
+            ? SpectateMatchStallThreshold > TimeSpan.Zero
+                ? SpectateMatchStallThreshold
+                : DefaultSpectateMatchStallThreshold
+            : TimeSpan.Zero;
+
     public const long DefaultSpectatePrivateBytesWarn = 2L * 1024 * 1024 * 1024;
     public const int DefaultSpectateMemoryGrowthSessions = 5;
 

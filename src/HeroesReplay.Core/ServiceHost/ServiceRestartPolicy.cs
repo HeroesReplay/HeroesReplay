@@ -92,6 +92,9 @@ public static class ServiceRestartPolicy
     /// <summary>A spectate launch with no match progress past its threshold.</summary>
     public const string StalledReason = "launch_stalled";
 
+    /// <summary>A spectate match on screen with no match progress past its threshold.</summary>
+    public const string MatchStalledReason = "match_stalled";
+
     /// <summary>
     /// The role ran on a .NET runtime that a .NET update serviced under it (#450). It restarts at
     /// once, with no backoff: the exit or the kill is the fix, not a crash loop.
@@ -170,11 +173,15 @@ public static class ServiceRestartPolicy
                 ledger.DownCause = health.Cause;
                 return ServiceRestartAction.Kill;
 
-            // Degraded is left alone, except a spectate launch that stalled: it heartbeats, so
-            // only this restarts it (#249). The kill makes it failed, and the failed role
-            // restarts after its backoff against the same budget.
+            // Degraded is left alone, except a spectate whose launch or match stalled: it
+            // heartbeats, so only this restarts it (#249). A match that stopped moving (a desync
+            // menu) is the same: the role answers and the client does not. The kill makes it
+            // failed, and the failed role restarts after its backoff against the same budget. The
+            // restart closes Heroes; OBS is left alone.
             case ServiceRoleState.Degraded
-                when health.CauseCode == ServiceHealthCodes.SpectateLaunchStalled:
+                when health.CauseCode
+                    is ServiceHealthCodes.SpectateLaunchStalled
+                        or ServiceHealthCodes.SpectateMatchStalled:
                 ledger.StaleSince = null;
                 if (ledger.Recent.Count >= settings.Limit)
                 {
@@ -183,7 +190,10 @@ public static class ServiceRestartPolicy
                     return ServiceRestartAction.None;
                 }
 
-                ledger.DownReason = StalledReason;
+                ledger.DownReason =
+                    health.CauseCode == ServiceHealthCodes.SpectateMatchStalled
+                        ? MatchStalledReason
+                        : StalledReason;
                 ledger.DownCause = health.Cause;
                 return ServiceRestartAction.Kill;
 

@@ -257,6 +257,42 @@ public sealed class RequestedReplayLinkTests : IDisposable
         );
     }
 
+    [Fact]
+    public async Task StalledOrdinaryReplay_IsQuarantinedForGood_ButAStalledRequestIsDeferred()
+    {
+        AppSettings settings = Settings();
+        CachedRequestReward.Write(ReplayFile("Requests", Requested, "Gold"), Item());
+        ReplayFile("Standard", 65600001, "Gold");
+        ReplayFile("Standard", 65600002, "Gold");
+        DateTimeOffset now = new(2026, 12, 7, 13, 7, 0, TimeSpan.Zero);
+        ReplayCacheProvider cache = Cache(settings);
+        cache.UseClock(() => now);
+
+        LoadedReplay request = await cache.TryLoadNextReplayAsync();
+        Assert.Equal(Requested, request.ReplayId);
+        cache.Quarantine(request);
+
+        LoadedReplay stalled = await cache.TryLoadNextReplayAsync();
+        Assert.Equal(65600002, stalled.ReplayId);
+        cache.Quarantine(stalled);
+
+        now = now.AddDays(1);
+        LoadedReplay next = await cache.TryLoadNextReplayAsync();
+        Assert.Equal(Requested, next.ReplayId);
+        cache.MarkSpectated(next);
+        LoadedReplay last = await cache.TryLoadNextReplayAsync();
+        Assert.Equal(65600001, last.ReplayId);
+
+        Assert.Contains(
+            "65600002",
+            File.ReadAllText(Path.Combine(root, SpectateQueue.QuarantineFileName))
+        );
+        Assert.DoesNotContain(
+            "65600002",
+            File.ReadAllText(Path.Combine(root, SpectateQueue.SpectatedFileName))
+        );
+    }
+
     private string ReplayFile(string folder, int id, string rank)
     {
         string path = Path.Combine(
