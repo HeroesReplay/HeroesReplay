@@ -40,9 +40,7 @@ public static class FirewallRuleTask
         var script = new StringBuilder();
         script.AppendLine("$ErrorActionPreference = 'Stop'");
         script.AppendLine("$log = Join-Path $env:ProgramData 'HeroesReplay\\" + LogFileName + "'");
-        script.AppendLine(
-            "New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null"
-        );
+        script.AppendLine("New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null");
         script.AppendLine(
             "function Write-Log($text) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString('s') + ' ' + $text) }"
         );
@@ -71,9 +69,7 @@ public static class FirewallRuleTask
         );
         script.AppendLine("foreach ($group in $duplicated) {");
         script.AppendLine("  Remove-NetFirewallRule -DisplayName $group.Name");
-        script.AppendLine(
-            "  Write-Log \"Removed $($group.Count) copies of '$($group.Name)'\""
-        );
+        script.AppendLine("  Write-Log \"Removed $($group.Count) copies of '$($group.Name)'\"");
         script.AppendLine("}");
         script.AppendLine("$removed = @($duplicated | ForEach-Object { $_.Name })");
         script.AppendLine("$allowed = @{}");
