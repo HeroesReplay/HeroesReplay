@@ -32,7 +32,9 @@ public static class StackRefreshSchedule
         ArgumentNullException.ThrowIfNull(settings);
         state ??= new StackRefreshState();
         TimeSpan interval =
-            settings.Interval > TimeSpan.Zero ? settings.Interval : StackRefreshSettings.DefaultInterval;
+            settings.Interval > TimeSpan.Zero
+                ? settings.Interval
+                : StackRefreshSettings.DefaultInterval;
         TimeSpan retry =
             settings.RetryAfter > TimeSpan.Zero
                 ? settings.RetryAfter
@@ -41,7 +43,12 @@ public static class StackRefreshSchedule
         DateTimeOffset? since = state.LastRefreshUtc ?? Older(state.BaselineUtc, obsStarted);
         if (since is not DateTimeOffset from)
         {
-            return new StackRefreshDecision(false, null, now + interval, "nothing to count from yet")
+            return new StackRefreshDecision(
+                false,
+                null,
+                now + interval,
+                "nothing to count from yet"
+            )
             {
                 NeedsBaseline = true,
             };
@@ -58,10 +65,16 @@ public static class StackRefreshSchedule
             }
         }
 
-        string what = state.LastRefreshUtc != null ? "the last refresh" : "the OBS start or the baseline";
+        string what =
+            state.LastRefreshUtc != null ? "the last refresh" : "the OBS start or the baseline";
         return now >= next
             ? new StackRefreshDecision(true, from, next, $"{Age(now - from)} since {what}")
-            : new StackRefreshDecision(false, from, next, $"next at {next:u}, {Age(now - from)} since {what}");
+            : new StackRefreshDecision(
+                false,
+                from,
+                next,
+                $"next at {next:u}, {Age(now - from)} since {what}"
+            );
     }
 
     private static DateTimeOffset? Older(DateTimeOffset? a, DateTimeOffset? b) =>

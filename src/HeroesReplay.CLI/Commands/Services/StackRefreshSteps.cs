@@ -16,7 +16,7 @@ internal static class StackRefreshSteps
     /// <summary>The file version of the obs64 the stack launches, or null.</summary>
     public static string ObsVersion(string configuredPath)
     {
-        string path = ObsDesiredState.ResolveExecutable(configuredPath);
+        string path = ObsLaunchDecision.ResolveExecutable(configuredPath);
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
             return null;
@@ -47,7 +47,11 @@ internal static class StackRefreshSteps
         DateTimeOffset begun = DateTimeOffset.UtcNow;
         if (Schtasks(out string runOutput, "/Run", "/TN", task) != 0)
         {
-            return new ObsUpdateRun(false, false, $"schtasks /Run {task} failed: {runOutput.Trim()}");
+            return new ObsUpdateRun(
+                false,
+                false,
+                $"schtasks /Run {task} failed: {runOutput.Trim()}"
+            );
         }
 
         // The task shows Running a moment after /Run returns.
@@ -56,7 +60,10 @@ internal static class StackRefreshSteps
         {
             Schtasks(out string csv, "/Query", "/TN", task, "/FO", "CSV", "/V");
             (string Status, int? LastResult)? query = ObsUpdateTask.ParseQuery(csv);
-            if (query is { } q && !string.Equals(q.Status, "Running", StringComparison.OrdinalIgnoreCase))
+            if (
+                query is { } q
+                && !string.Equals(q.Status, "Running", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 int result = q.LastResult ?? -1;
                 return new ObsUpdateRun(
@@ -119,7 +126,10 @@ internal static class StackRefreshSteps
         {
             if (ServiceSupervisorFile.IsRunning())
             {
-                return new StackStart(true, $"The stack was started again ({how}) and is supervised.");
+                return new StackStart(
+                    true,
+                    $"The stack was started again ({how}) and is supervised."
+                );
             }
 
             Thread.Sleep(TimeSpan.FromSeconds(3));
@@ -163,7 +173,10 @@ internal static class StackRefreshSteps
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.AppendAllText(path, $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz} {line}{Environment.NewLine}");
+                File.AppendAllText(
+                    path,
+                    $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz} {line}{Environment.NewLine}"
+                );
             }
             catch (Exception)
             {

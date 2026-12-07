@@ -85,9 +85,9 @@ public sealed class StackRefreshRun
             ServiceMachineShutdownResult shutdown = StopStackAndObs();
             obsClosed =
                 shutdown.Obs
-                is ObsCloseOutcome.NotRunning
-                    or ObsCloseOutcome.Closed
-                    or ObsCloseOutcome.Killed;
+                    is ObsCloseOutcome.NotRunning
+                        or ObsCloseOutcome.Closed
+                        or ObsCloseOutcome.Killed;
             clean = shutdown.StackStopped && obsClosed;
             Write($"Stack stopped: {shutdown.StackStopped}. OBS: {shutdown.Obs}.");
         }
@@ -95,7 +95,9 @@ public sealed class StackRefreshRun
         {
             ServiceStopResult stop = StopStack();
             clean = ServiceMachineShutdown.StackStopped(stop);
-            Write($"Stack stopped: {clean}. OBS was left running (StackRefresh:RestartObs is off).");
+            Write(
+                $"Stack stopped: {clean}. OBS was left running (StackRefresh:RestartObs is off)."
+            );
         }
 
         if (Settings.RestartDashboard && StopDashboard != null)

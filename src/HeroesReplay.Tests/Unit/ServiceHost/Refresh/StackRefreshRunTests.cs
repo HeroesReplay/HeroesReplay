@@ -110,8 +110,7 @@ public class StackRefreshRunTests
     {
         var fake = new Fake { Update = new ObsUpdateRun(true, false, "winget exited 0x80070005") };
 
-        StackRefreshOutcome outcome = fake
-            .Run(new StackRefreshSettings { ObsUpdateTask = "t" })
+        StackRefreshOutcome outcome = fake.Run(new StackRefreshSettings { ObsUpdateTask = "t" })
             .Run("scheduled", 0);
 
         Assert.Equal(StackRefreshOutcome.Partial, outcome);
@@ -123,7 +122,11 @@ public class StackRefreshRunTests
     public void AStackThatDoesNotStartIsFailedAndKeepsTheLastRefresh()
     {
         DateTimeOffset earlier = Now.AddDays(-30);
-        var fake = new Fake { Starts = false, State = new StackRefreshState { LastRefreshUtc = earlier } };
+        var fake = new Fake
+        {
+            Starts = false,
+            State = new StackRefreshState { LastRefreshUtc = earlier },
+        };
 
         StackRefreshOutcome outcome = fake.Run().Run("manual", 0);
 
@@ -138,7 +141,14 @@ public class StackRefreshRunTests
     {
         var fake = new Fake();
 
-        fake.Run(new StackRefreshSettings { RestartObs = false, RestartDashboard = false, ObsUpdateTask = "t" })
+        fake.Run(
+                new StackRefreshSettings
+                {
+                    RestartObs = false,
+                    RestartDashboard = false,
+                    ObsUpdateTask = "t",
+                }
+            )
             .Run("manual", 0);
 
         Assert.Equal(["stop", "clear", "start"], fake.Steps);

@@ -1157,7 +1157,7 @@ public class ServicesCommand : Command
             decision.Due ? $"Due now: {decision.Detail}."
             : decision.NextDue is DateTimeOffset next
                 ? $"Next due: {next.ToLocalTime():yyyy-MM-dd HH:mm zzz} ({decision.Detail})."
-                : $"Next due: unknown ({decision.Detail})."
+            : $"Next due: unknown ({decision.Detail})."
         );
         return 0;
     }

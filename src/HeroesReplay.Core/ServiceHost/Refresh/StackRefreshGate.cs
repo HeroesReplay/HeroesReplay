@@ -21,10 +21,11 @@ namespace HeroesReplay.Core.ServiceHost.Refresh;
 /// </summary>
 public sealed class StackRefreshGate
 {
-    private static readonly Counter<long> HandOffs = HeroesReplayTelemetry.Meter.CreateCounter<long>(
-        "heroesreplay.stack_refresh.handoffs",
-        description: "Scheduled stack refreshes spectate handed off between replays."
-    );
+    private static readonly Counter<long> HandOffs =
+        HeroesReplayTelemetry.Meter.CreateCounter<long>(
+            "heroesreplay.stack_refresh.handoffs",
+            description: "Scheduled stack refreshes spectate handed off between replays."
+        );
 
     private readonly ILogger logger;
     private readonly StackRefreshSettings settings;
@@ -177,7 +178,14 @@ public sealed class StackRefreshGate
         logger.LogWarning(
             "Stack refresh is due ({Detail}). Spectate stops after this replay; `services refresh` stops the stack, closes the game{Obs}, then starts everything again. The stream is down for a minute or two.",
             decision.Detail,
-            settings.RestartObs ? ", OBS" + (string.IsNullOrWhiteSpace(settings.ObsUpdateTask) ? string.Empty : " (and updates it)") : string.Empty
+            settings.RestartObs
+                ? ", OBS"
+                    + (
+                        string.IsNullOrWhiteSpace(settings.ObsUpdateTask)
+                            ? string.Empty
+                            : " (and updates it)"
+                    )
+                : string.Empty
         );
         return true;
     }
@@ -199,7 +207,8 @@ public sealed class StackRefreshGate
             return;
         }
 
-        LogLevel level = outcome == StackRefreshOutcome.Refreshed ? LogLevel.Information : LogLevel.Warning;
+        LogLevel level =
+            outcome == StackRefreshOutcome.Refreshed ? LogLevel.Information : LogLevel.Warning;
         logger.Log(
             level,
             "Stack refresh {Outcome} ({Reason}, started {Attempt:u}): {Detail} OBS {Before} -> {After}.",
@@ -252,7 +261,9 @@ public sealed class StackRefreshGate
     public static DateTimeOffset? OldestObsStart() =>
         ProcessTable
             .Snapshot()
-            .Where(entry => string.Equals(entry.Name, "obs64.exe", StringComparison.OrdinalIgnoreCase))
+            .Where(entry =>
+                string.Equals(entry.Name, "obs64.exe", StringComparison.OrdinalIgnoreCase)
+            )
             .Select(entry => entry.StartTime)
             .Where(start => start != null)
             .OrderBy(start => start)

@@ -27,7 +27,8 @@ public static class ObsUpdateTask
     /// </summary>
     public const int NoUpdateExitCode = unchecked((int)0x8A15002B);
 
-    public static bool Succeeded(int lastResult) => lastResult == 0 || lastResult == NoUpdateExitCode;
+    public static bool Succeeded(int lastResult) =>
+        lastResult == 0 || lastResult == NoUpdateExitCode;
 
     public static string Describe(int lastResult) =>
         lastResult == 0 ? "winget exited 0 (updated, or nothing to do)"
