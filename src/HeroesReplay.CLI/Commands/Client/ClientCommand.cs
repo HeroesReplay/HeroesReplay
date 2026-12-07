@@ -71,7 +71,7 @@ public class ClientCommand : Command
     {
         var command = new Command(
             "firewall",
-            "Add an inbound Windows Firewall rule for each installed Heroes client exe. Needs an elevated shell; spectate itself does not. --install-task also registers the HeroesReplay-firewall task, which spectate starts unelevated to add the rule for a new client build, so Windows never asks."
+            "Add an inbound Windows Firewall rule for each installed Heroes client exe. Elevated, it adds them itself; unelevated, it starts the HeroesReplay-firewall task and waits for the rules, as spectate does. --install-task (elevated, once per machine) registers that task, so a new client build never brings up Windows' prompt."
         );
         var installTask = new Option<bool>("--install-task")
         {
@@ -97,10 +97,11 @@ public class ClientCommand : Command
 
     private static int RunFirewall(bool installTask, bool removeTask)
     {
-        if (!MediumIntegrityProcess.IsCurrentProcessElevated())
+        bool elevated = MediumIntegrityProcess.IsCurrentProcessElevated();
+        if (!elevated && (installTask || removeTask))
         {
             Console.Error.WriteLine(
-                "Adding firewall rules needs an elevated shell. Run `heroesreplay client firewall` as administrator."
+                "Registering or deleting the firewall task needs an elevated shell. Run it as administrator."
             );
             return 1;
         }
@@ -150,6 +151,13 @@ public class ClientCommand : Command
         }
 
         Console.WriteLine($"{paths.Count} installed client(s), {failed} without a rule.");
+        if (failed > 0 && !elevated)
+        {
+            Console.Error.WriteLine(
+                $"Unelevated, rules are added only by the {FirewallRuleTask.DefaultName} task. Run `heroesreplay client firewall --install-task` once as administrator."
+            );
+        }
+
         return failed == 0 ? 0 : 1;
     }
 
