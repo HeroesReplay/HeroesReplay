@@ -62,6 +62,8 @@ public class FirewallRuleTaskTests
         Assert.Contains("'HeroesReplay inbound ' + $folder.Name", script);
         Assert.Contains("-Direction Inbound -Action Allow", script);
         Assert.Contains("-Profile Any", script);
+        Assert.Contains("Get-NetFirewallRule -Direction Inbound |", script);
+        Assert.Contains("Remove-NetFirewallRule -Name", script);
     }
 
     [Fact]

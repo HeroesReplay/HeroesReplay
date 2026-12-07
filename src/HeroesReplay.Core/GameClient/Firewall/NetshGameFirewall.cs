@@ -33,7 +33,7 @@ public sealed class NetshGameFirewall : IGameFirewall
     /// <summary>How often, and how many times, the rules are read again after the task starts.</summary>
     internal static readonly TimeSpan TaskPoll = TimeSpan.FromSeconds(2);
 
-    internal const int TaskPolls = 15;
+    internal const int TaskPolls = 30;
 
     private readonly ILogger<NetshGameFirewall> logger;
     private readonly Func<bool> isElevated;

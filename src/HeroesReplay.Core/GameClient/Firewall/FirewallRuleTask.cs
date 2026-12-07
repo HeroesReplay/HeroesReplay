@@ -27,42 +27,53 @@ public static class FirewallRuleTask
     /// <summary>
     /// The script the task runs. It applies the spectator's rule: any enabled inbound Allow rule
     /// for the exe counts, whatever its name; otherwise it adds <c>HeroesReplay inbound Base&lt;build&gt;</c>.
+    /// It also removes extra copies of that named rule (older builds added one on every launch).
     /// </summary>
     public static string Script(string gameInstallDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameInstallDirectory);
         string versions = Path.Combine(Path.GetFullPath(gameInstallDirectory), "Versions");
+        string exe = InstalledClientCatalog.ExeFileName;
         var script = new StringBuilder();
         script.AppendLine("$ErrorActionPreference = 'Stop'");
         script.AppendLine("$versions = " + PowerShellLiteral(versions));
         script.AppendLine("if (-not (Test-Path -LiteralPath $versions)) { exit 0 }");
+
+        // One read of the rules and one of the program filters: a per-rule lookup takes seconds
+        // on a store with many rules.
+        script.AppendLine("$inbound = @{}");
+        script.AppendLine(
+            "Get-NetFirewallRule -Direction Inbound | ForEach-Object { $inbound[$_.Name] = $_ }"
+        );
         script.AppendLine(
             "$filters = @(Get-NetFirewallApplicationFilter -All | Where-Object { $_.Program -like '*\\"
-                + InstalledClientCatalog.ExeFileName
-                + "' })"
+                + exe
+                + "' -and $inbound.ContainsKey($_.InstanceID) })"
         );
+
+        // Older builds added a copy of their rule on every launch: keep one of each.
+        script.AppendLine(
+            "$copies = @($filters | Where-Object { $inbound[$_.InstanceID].DisplayName -like 'HeroesReplay inbound *' } | Group-Object { $inbound[$_.InstanceID].DisplayName + '|' + $_.Program } | Where-Object Count -gt 1 | ForEach-Object { $_.Group | Select-Object -Skip 1 })"
+        );
+        script.AppendLine(
+            "if ($copies.Count -gt 0) { Remove-NetFirewallRule -Name @($copies | ForEach-Object { $_.InstanceID }) }"
+        );
+        script.AppendLine("$allowed = @{}");
+        script.AppendLine("foreach ($filter in $filters) {");
+        script.AppendLine("  $rule = $inbound[$filter.InstanceID]");
+        script.AppendLine(
+            "  if ($rule.Action -eq 'Allow' -and $rule.Enabled -eq 'True') { $allowed[[Environment]::ExpandEnvironmentVariables($filter.Program).ToLowerInvariant()] = $true }"
+        );
+        script.AppendLine("}");
         script.AppendLine(
             "foreach ($folder in Get-ChildItem -LiteralPath $versions -Directory -Filter 'Base*') {"
         );
-        script.AppendLine(
-            "  $exe = Join-Path $folder.FullName '" + InstalledClientCatalog.ExeFileName + "'"
-        );
+        script.AppendLine("  $exe = Join-Path $folder.FullName '" + exe + "'");
         script.AppendLine("  if (-not (Test-Path -LiteralPath $exe)) { continue }");
-        script.AppendLine("  $allowed = $false");
-        script.AppendLine("  foreach ($filter in $filters) {");
+        script.AppendLine("  if ($allowed.ContainsKey($exe.ToLowerInvariant())) { continue }");
         script.AppendLine(
-            "    if (-not [string]::Equals([Environment]::ExpandEnvironmentVariables($filter.Program), $exe, [StringComparison]::OrdinalIgnoreCase)) { continue }"
+            "  New-NetFirewallRule -DisplayName ('HeroesReplay inbound ' + $folder.Name) -Direction Inbound -Action Allow -Program $exe -Profile Any | Out-Null"
         );
-        script.AppendLine("    $rule = $filter | Get-NetFirewallRule");
-        script.AppendLine(
-            "    if ($rule.Direction -eq 'Inbound' -and $rule.Action -eq 'Allow' -and $rule.Enabled -eq 'True') { $allowed = $true; break }"
-        );
-        script.AppendLine("  }");
-        script.AppendLine("  if (-not $allowed) {");
-        script.AppendLine(
-            "    New-NetFirewallRule -DisplayName ('HeroesReplay inbound ' + $folder.Name) -Direction Inbound -Action Allow -Program $exe -Profile Any | Out-Null"
-        );
-        script.AppendLine("  }");
         script.AppendLine("}");
         return script.ToString();
     }
