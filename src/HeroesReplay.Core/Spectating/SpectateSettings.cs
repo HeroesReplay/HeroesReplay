@@ -131,7 +131,7 @@ public class SpectateSettings
     /// <summary>
     /// How long a started match may show no progress on the match clock, while the client window
     /// still answers, before the session ends as <c>MatchStalled</c>: a "Replay Desync!" menu or a
-    /// frozen client. The client is closed, the replay is deferred, and the next replay loads. The
+    /// frozen client. The client is closed, the replay is quarantined (it stalls again on every try), and the next replay loads. The
     /// stream stays up. Not checked within 3 minutes of the parsed core, where a stopped clock is the
     /// end screen. Zero or less means the default, 3 minutes.
     /// </summary>

@@ -334,6 +334,7 @@ public class Spectator : ISpectator
                         );
                         detected?.SetTag("timer.source", reading.Source);
                         detected?.SetTag("timer.replay", Timer.ToString());
+                        ServiceHeartbeat.RecordMatchStarted();
                         if (settings.OBS.Enabled)
                         {
                             logger.LogInformation("OBS game-scene (timer detected).");
@@ -564,7 +565,7 @@ public class Spectator : ISpectator
         }
 
         logger.LogError(
-            "Match clock has not moved for {Limit} at HUD {Timer} (core {CoreKilled}) and the window still answers: the replay desynced or the client froze. Ending session; the replay is deferred and the next one loads.",
+            "Match clock has not moved for {Limit} at HUD {Timer} (core {CoreKilled}) and the window still answers: the replay desynced or the client froze. Ending session; the replay is quarantined and the next one loads.",
             limit,
             Timer,
             core

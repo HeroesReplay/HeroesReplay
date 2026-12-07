@@ -503,7 +503,7 @@ Classify each role as ready, degraded, stale, stopped, or failed from its heartb
 - **Before:** None. Over SSH the supervisor's mutex is not visible, so `supervisor.json` decides.
 - **Changes:** Nothing. Read only.
 - **Exit:** 0 when no role is failed, stale, or degraded; 1 otherwise.
-- **Codes:** `service.ready`, `service.degraded`, `service.stale`, `service.stopped`, `service.failed`, `service.restart_budget_exhausted`, `spectate.no_match_progress`, `spectate.launch_stalled`, `spectate.stream_hold`, `runtime.serviced`, `download.heroesprofile_rejected`, `download.heroesprofile_unreachable`, `twitch.token_invalid`, `twitch.unreachable`, `youtube.oauth_invalid`, `youtube.oauth_missing`, `youtube.oauth_unreachable`, `youtube.quota_blocked`, `youtube.not_publishing`, `spectate.obs_rejected`, `spectate.obs_unreachable`
+- **Codes:** `service.ready`, `service.degraded`, `service.stale`, `service.stopped`, `service.failed`, `service.restart_budget_exhausted`, `spectate.no_match_progress`, `spectate.launch_stalled`, `spectate.match_stalled`, `spectate.stream_hold`, `runtime.serviced`, `download.heroesprofile_rejected`, `download.heroesprofile_unreachable`, `twitch.token_invalid`, `twitch.unreachable`, `youtube.oauth_invalid`, `youtube.oauth_missing`, `youtube.oauth_unreachable`, `youtube.quota_blocked`, `youtube.not_publishing`, `spectate.obs_rejected`, `spectate.obs_unreachable`
 
 ## `services supervise`
 

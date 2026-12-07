@@ -347,6 +347,20 @@ public class Engine : IEngine
                     return true;
                 }
 
+                // A match that stalled (a desync) stalls at the same moment on every try, so a
+                // retry only freezes the stream again. It leaves the queue for good.
+                if (gameManager.LastOutcome == MatchOutcome.MatchStalled)
+                {
+                    if (loadedReplay.ReplayId is int stalledId)
+                    {
+                        frontAttempts.Remove(stalledId);
+                    }
+
+                    gameManager.ReleaseClientAfterDefer();
+                    replayProvider.Quarantine(loadedReplay);
+                    return true;
+                }
+
                 ReplayRetryAction action = ReplayRetryPlan.Decide(gameManager.LastOutcome, attempt);
                 if (action == ReplayRetryAction.Defer)
                 {

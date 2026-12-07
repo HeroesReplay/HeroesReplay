@@ -717,6 +717,117 @@ public class ServiceHealthClassifierTests
         }
     }
 
+    [Theory]
+    [InlineData(9, ServiceRoleState.Ready)]
+    [InlineData(11, ServiceRoleState.Degraded)]
+    public void SpectateMatchWithoutProgress_IsStalledPastTheThreshold(
+        int minutes,
+        ServiceRoleState expected
+    )
+    {
+        // 2026-12-07: replay 66999197 sat on "Replay Desync!" for 66 minutes. Spectate answered,
+        // so it was only degraded on work age, and nothing restarted it.
+        ServiceReadyReport beat = Beat(
+            heartbeatAgo: TimeSpan.FromSeconds(3),
+            workAgo: TimeSpan.FromMinutes(minutes)
+        );
+        beat.MatchSince = Now.AddMinutes(-(minutes + 1));
+        var settings = new ServiceHealthSettings { SpectateWorkThreshold = TimeSpan.FromHours(2) };
+
+        ServiceRoleHealth health = ServiceHealthClassifier.Classify(
+            "spectate",
+            Record("spectate", 70),
+            running: true,
+            beat,
+            stopRequested: false,
+            Now,
+            settings
+        );
+
+        Assert.Equal(expected, health.State);
+        Assert.Equal(beat.MatchSince, health.MatchSince);
+        if (expected == ServiceRoleState.Degraded)
+        {
+            Assert.Equal(ServiceHealthCodes.SpectateMatchStalled, health.CauseCode);
+            Assert.Contains("limit 10m", health.Cause);
+            Assert.Equal(
+                ServiceRestartAction.Kill,
+                ServiceRestartPolicy.Decide(
+                    health,
+                    new ServiceRoleRestarts { Role = "spectate" },
+                    Now,
+                    new ServiceRestartSettings()
+                )
+            );
+        }
+        else
+        {
+            Assert.Null(health.CauseCode);
+        }
+    }
+
+    [Fact]
+    public void MatchStall_CountsFromTheMatchStart_WhenTheClockNeverMoved()
+    {
+        // Work from the previous match is older than the match itself; the stall runs from the start.
+        ServiceReadyReport beat = Beat(
+            heartbeatAgo: TimeSpan.FromSeconds(3),
+            workAgo: TimeSpan.FromMinutes(40)
+        );
+        beat.MatchSince = Now.AddMinutes(-5);
+        var settings = new ServiceHealthSettings { SpectateWorkThreshold = TimeSpan.FromHours(2) };
+
+        ServiceRoleHealth health = ServiceHealthClassifier.Classify(
+            "spectate",
+            Record("spectate", 70),
+            running: true,
+            beat,
+            stopRequested: false,
+            Now,
+            settings
+        );
+
+        Assert.Equal(ServiceRoleState.Ready, health.State);
+    }
+
+    [Fact]
+    public void MatchStall_IsSpectateOnly_AndNotWhileStoppingOrHolding_AndConfigurable()
+    {
+        ServiceReadyReport beat = Beat(
+            heartbeatAgo: TimeSpan.FromSeconds(3),
+            workAgo: TimeSpan.FromMinutes(30)
+        );
+        beat.MatchSince = Now.AddMinutes(-31);
+        var settings = new ServiceHealthSettings
+        {
+            SpectateMatchStallThreshold = TimeSpan.FromMinutes(45),
+            SpectateWorkThreshold = TimeSpan.FromHours(2),
+        };
+
+        ServiceRoleHealth longer = ServiceHealthClassifier.Classify(
+            "spectate",
+            Record("spectate", 70),
+            running: true,
+            beat,
+            stopRequested: false,
+            Now,
+            settings
+        );
+        ServiceRoleHealth download = Classify("download", running: true, beat);
+        beat.StreamHoldSince = Now.AddMinutes(-1);
+        ServiceRoleHealth holding = Classify("spectate", running: true, beat);
+        beat.StreamHoldSince = null;
+        beat.Readiness = ServiceReadiness.Stopping;
+        ServiceRoleHealth stopping = Classify("spectate", running: true, beat);
+
+        Assert.Equal(ServiceRoleState.Ready, longer.State);
+        Assert.NotEqual(ServiceHealthCodes.SpectateMatchStalled, download.CauseCode);
+        Assert.NotEqual(ServiceHealthCodes.SpectateMatchStalled, holding.CauseCode);
+        Assert.NotEqual(ServiceHealthCodes.SpectateMatchStalled, stopping.CauseCode);
+        Assert.Equal(TimeSpan.FromMinutes(10), Defaults.MatchStallThreshold("spectate"));
+        Assert.Equal(TimeSpan.Zero, Defaults.MatchStallThreshold("youtube"));
+    }
+
     [Fact]
     public void EmptyQueueOutageOrHeldReplays_AreNeverAStalledLaunch()
     {
