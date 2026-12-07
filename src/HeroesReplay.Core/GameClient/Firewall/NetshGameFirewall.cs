@@ -5,14 +5,17 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
 namespace HeroesReplay.Core.GameClient.Firewall;
 
 /// <summary>
-/// Reading rules needs no elevation. Adding one does, so an unelevated process only reports
-/// a missing rule; <c>heroesreplay client firewall</c> from an elevated shell adds it.
+/// Reading rules needs no elevation. Adding one does, so an unelevated process starts the
+/// <see cref="FirewallRuleTask"/> (installed once by <c>heroesreplay client firewall --install-task</c>
+/// from an elevated shell), which adds it as SYSTEM, and waits for the rule. Without the task it
+/// only reports the missing rule.
 /// Any enabled inbound Allow rule for the exe counts, whatever its name, including the
 /// <c>Query User{...}</c> rules Windows adds when someone answers its prompt (#284).
 /// </summary>
@@ -27,9 +30,16 @@ public sealed class NetshGameFirewall : IGameFirewall
 
     private static readonly string[] EveryProfile = { "Domain", "Private", "Public" };
 
+    /// <summary>How often, and how many times, the rules are read again after the task starts.</summary>
+    internal static readonly TimeSpan TaskPoll = TimeSpan.FromSeconds(2);
+
+    internal const int TaskPolls = 15;
+
     private readonly ILogger<NetshGameFirewall> logger;
     private readonly Func<bool> isElevated;
     private readonly Func<string, bool, NetshResult> run;
+    private readonly Func<bool> startRuleTask;
+    private readonly Action<TimeSpan> wait;
 
     // Each exe is reported once per process: a launch checks every installed client.
     private readonly ConcurrentDictionary<string, bool> reported = new(
@@ -37,17 +47,35 @@ public sealed class NetshGameFirewall : IGameFirewall
     );
 
     public NetshGameFirewall(ILogger<NetshGameFirewall> logger)
-        : this(logger, MediumIntegrityProcess.IsCurrentProcessElevated, Run) { }
+        : this(
+            logger,
+            MediumIntegrityProcess.IsCurrentProcessElevated,
+            Run,
+            () => FirewallRuleTask.TryRun(),
+            Thread.Sleep
+        ) { }
 
     internal NetshGameFirewall(
         ILogger<NetshGameFirewall> logger,
         Func<bool> isElevated,
         Func<string, bool, NetshResult> run
     )
+        : this(logger, isElevated, run, () => false, _ => { }) { }
+
+    internal NetshGameFirewall(
+        ILogger<NetshGameFirewall> logger,
+        Func<bool> isElevated,
+        Func<string, bool, NetshResult> run,
+        Func<bool> startRuleTask,
+        Action<TimeSpan> wait
+    )
     {
         this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
         this.isElevated = isElevated ?? throw new ArgumentNullException(nameof(isElevated));
         this.run = run ?? throw new ArgumentNullException(nameof(run));
+        this.startRuleTask =
+            startRuleTask ?? throw new ArgumentNullException(nameof(startRuleTask));
+        this.wait = wait ?? throw new ArgumentNullException(nameof(wait));
     }
 
     public IReadOnlyList<FirewallRuleOutcome> AllowInboundClients(IReadOnlyList<string> exePaths)
@@ -91,7 +119,110 @@ public sealed class NetshGameFirewall : IGameFirewall
             }
         }
 
+        if (!elevated)
+        {
+            AddThroughTask(outcomes);
+        }
+
         return outcomes;
+    }
+
+    /// <summary>
+    /// The spectator runs unelevated: for an exe with no rule it starts the firewall task, which
+    /// adds the rule as SYSTEM, and reads the rules again until it is there. The task is started
+    /// once per exe per process; without it the missing rule is warned about once.
+    /// </summary>
+    private void AddThroughTask(List<FirewallRuleOutcome> outcomes)
+    {
+        var missing = new List<int>();
+        for (int i = 0; i < outcomes.Count; i++)
+        {
+            if (outcomes[i].State == FirewallRuleState.MissingNeedsElevation)
+            {
+                missing.Add(i);
+            }
+        }
+
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        var requested = missing
+            .Where(i => !reported.ContainsKey("task|" + NormalizeProgramPath(outcomes[i].ProgramPath)))
+            .ToList();
+        bool started = requested.Count > 0 && startRuleTask();
+        if (started)
+        {
+            foreach (int i in requested)
+            {
+                FirstReport("task", outcomes[i].ProgramPath);
+            }
+
+            var waiting = new List<int>(requested);
+            for (int poll = 0; poll < TaskPolls && waiting.Count > 0; poll++)
+            {
+                wait(TaskPoll);
+                IReadOnlyList<ShownRule> inbound;
+                try
+                {
+                    inbound = ReadInboundRules();
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+                {
+                    continue;
+                }
+
+                foreach (int i in waiting.ToList())
+                {
+                    if (AllowingRules(inbound, outcomes[i].ProgramPath).Count == 0)
+                    {
+                        continue;
+                    }
+
+                    waiting.Remove(i);
+                    logger.LogInformation(
+                        "The {Task} task allowed inbound network access for {Program}. Windows Firewall will not ask for this Heroes client.",
+                        FirewallRuleTask.DefaultName,
+                        outcomes[i].ProgramPath
+                    );
+                    outcomes[i] = new FirewallRuleOutcome(
+                        outcomes[i].ProgramPath,
+                        FirewallRuleState.Added
+                    );
+                }
+            }
+        }
+
+        foreach (int i in missing)
+        {
+            if (outcomes[i].State != FirewallRuleState.MissingNeedsElevation)
+            {
+                continue;
+            }
+
+            string program = outcomes[i].ProgramPath;
+            if (!FirstReport("missing", program))
+            {
+                logger.LogDebug("Still no inbound firewall rule for {Program}.", program);
+            }
+            else if (started)
+            {
+                logger.LogWarning(
+                    "The {Task} task ran but added no inbound firewall rule for {Program} within {Seconds} s. Windows may ask to allow it the first time it listens. Run `heroesreplay client firewall` from an elevated shell.",
+                    FirewallRuleTask.DefaultName,
+                    program,
+                    (int)(TaskPoll.TotalSeconds * TaskPolls)
+                );
+            }
+            else
+            {
+                logger.LogWarning(
+                    "No inbound firewall rule for {Program}. Windows may ask to allow it the first time it listens. Run `heroesreplay client firewall --install-task` once from an elevated shell, so new client builds get their rule without a prompt.",
+                    program
+                );
+            }
+        }
     }
 
     private FirewallRuleOutcome AllowOne(
@@ -132,18 +263,7 @@ public sealed class NetshGameFirewall : IGameFirewall
             return Add(rule);
         }
 
-        if (FirstReport("missing", rule.ProgramPath))
-        {
-            logger.LogWarning(
-                "No inbound firewall rule for {Program}. Windows may ask to allow it the first time it listens. Run `heroesreplay client firewall` once from an elevated shell to add it.",
-                rule.ProgramPath
-            );
-        }
-        else
-        {
-            logger.LogDebug("Still no inbound firewall rule for {Program}.", rule.ProgramPath);
-        }
-
+        // Reported, or added through the task, by AddThroughTask.
         return new FirewallRuleOutcome(rule.ProgramPath, FirewallRuleState.MissingNeedsElevation);
     }
 

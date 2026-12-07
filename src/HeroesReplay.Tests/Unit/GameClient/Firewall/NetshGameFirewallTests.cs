@@ -201,6 +201,116 @@ public class NetshGameFirewallTests
     }
 
     [Fact]
+    public void Unelevated_MissingRule_WithoutTheTask_SaysToInstallIt()
+    {
+        var logger = new ListLogger();
+        var firewall = Firewall(elevated: false, new FakeNetsh(), logger);
+
+        firewall.AllowInboundClients(new[] { Exe });
+
+        LogEntry warning = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Contains("client firewall --install-task", warning.Message);
+    }
+
+    [Fact]
+    public void Unelevated_MissingRule_TheTaskAddsIt()
+    {
+        var logger = new ListLogger();
+        var netsh = new FakeNetsh();
+        var waits = new List<TimeSpan>();
+        int taskRuns = 0;
+        var firewall = new NetshGameFirewall(
+            logger,
+            () => false,
+            netsh.Run,
+            () =>
+            {
+                taskRuns++;
+                return true;
+            },
+            delay =>
+            {
+                waits.Add(delay);
+
+                // The task's rule shows up on the second read after it starts.
+                if (waits.Count == 2)
+                {
+                    netsh.Shown = Show(Rule(OwnName, Exe));
+                }
+            }
+        );
+
+        FirewallRuleOutcome outcome = Assert.Single(firewall.AllowInboundClients(new[] { Exe }));
+
+        Assert.Equal(FirewallRuleState.Added, outcome.State);
+        Assert.Equal(1, taskRuns);
+        Assert.Equal(2, waits.Count);
+        Assert.DoesNotContain(netsh.Calls, call => call.Contains("add rule"));
+        Assert.DoesNotContain(logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Contains(logger.Entries, e =>
+            e.Level == LogLevel.Information && e.Message.Contains(FirewallRuleTask.DefaultName)
+        );
+
+        // The next launch finds the rule and does not start the task again.
+        Assert.Equal(
+            FirewallRuleState.AlreadyAllowed,
+            Assert.Single(firewall.AllowInboundClients(new[] { Exe })).State
+        );
+        Assert.Equal(1, taskRuns);
+    }
+
+    [Fact]
+    public void Unelevated_TaskAddsNothing_WarnsOnceAndIsNotStartedAgainForThatExe()
+    {
+        var logger = new ListLogger();
+        int taskRuns = 0;
+        int waits = 0;
+        var firewall = new NetshGameFirewall(
+            logger,
+            () => false,
+            new FakeNetsh().Run,
+            () =>
+            {
+                taskRuns++;
+                return true;
+            },
+            _ => waits++
+        );
+
+        Assert.Equal(
+            FirewallRuleState.MissingNeedsElevation,
+            Assert.Single(firewall.AllowInboundClients(new[] { Exe })).State
+        );
+        firewall.AllowInboundClients(new[] { Exe });
+
+        Assert.Equal(1, taskRuns);
+        Assert.Equal(NetshGameFirewall.TaskPolls, waits);
+        LogEntry warning = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Contains("task ran but added no inbound firewall rule", warning.Message);
+    }
+
+    [Fact]
+    public void Elevated_MissingRule_NeverStartsTheTask()
+    {
+        int taskRuns = 0;
+        var firewall = new NetshGameFirewall(
+            new ListLogger(),
+            () => true,
+            new FakeNetsh().Run,
+            () =>
+            {
+                taskRuns++;
+                return true;
+            },
+            _ => { }
+        );
+
+        firewall.AllowInboundClients(new[] { Exe });
+
+        Assert.Equal(0, taskRuns);
+    }
+
+    [Fact]
     public void AllowedExe_IsLoggedAtInformationOncePerProcess()
     {
         var logger = new ListLogger();
@@ -437,7 +547,7 @@ public class NetshGameFirewallTests
         public List<string> Calls { get; } = new();
 
         /// <summary>Rules netsh shows; null is "No rules match" (exit 1).</summary>
-        public string Shown { get; init; }
+        public string Shown { get; set; }
 
         public int AddCode { get; init; }
 

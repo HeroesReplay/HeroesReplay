@@ -71,18 +71,31 @@ public class ClientCommand : Command
     {
         var command = new Command(
             "firewall",
-            "Add an inbound Windows Firewall rule for each installed Heroes client exe. Needs an elevated shell; spectate itself does not."
+            "Add an inbound Windows Firewall rule for each installed Heroes client exe. Needs an elevated shell; spectate itself does not. --install-task also registers the HeroesReplay-firewall task, which spectate starts unelevated to add the rule for a new client build, so Windows never asks."
         );
+        var installTask = new Option<bool>("--install-task")
+        {
+            Description =
+                "Also register the scheduled task HeroesReplay-firewall: it runs as SYSTEM at startup, at logon and whenever spectate finds a client with no rule, and this user may start it without a UAC prompt. Run once per machine.",
+        };
+        var removeTask = new Option<bool>("--remove-task")
+        {
+            Description = "Delete the HeroesReplay-firewall task instead. Adds no rule.",
+        };
+        command.Options.Add(installTask);
+        command.Options.Add(removeTask);
         command.SetAction(
             async (parseResult, cancellationToken) =>
             {
-                return await Task.Run(() => RunFirewall(), cancellationToken);
+                bool install = parseResult.GetValue(installTask);
+                bool remove = parseResult.GetValue(removeTask);
+                return await Task.Run(() => RunFirewall(install, remove), cancellationToken);
             }
         );
         return command;
     }
 
-    private static int RunFirewall()
+    private static int RunFirewall(bool installTask, bool removeTask)
     {
         if (!MediumIntegrityProcess.IsCurrentProcessElevated())
         {
@@ -92,8 +105,24 @@ public class ClientCommand : Command
             return 1;
         }
 
+        if (removeTask)
+        {
+            int removed = Schtasks("/Delete", "/TN", FirewallRuleTask.DefaultName, "/F");
+            Console.WriteLine(
+                removed == 0
+                    ? $"Deleted the {FirewallRuleTask.DefaultName} task."
+                    : $"Could not delete the {FirewallRuleTask.DefaultName} task."
+            );
+            return removed;
+        }
+
         using ServiceProvider provider = CreateProvider();
         AppSettings settings = provider.GetRequiredService<AppSettings>();
+        if (installTask && InstallFirewallTask(settings.Location?.GameInstallDirectory) != 0)
+        {
+            return 1;
+        }
+
         IGameFirewall firewall = provider.GetRequiredService<IGameFirewall>();
         IReadOnlyList<InstalledClient> clients = InstalledClientCatalog.Clients(
             settings.Location?.GameInstallDirectory
@@ -122,6 +151,64 @@ public class ClientCommand : Command
 
         Console.WriteLine($"{paths.Count} installed client(s), {failed} without a rule.");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static int InstallFirewallTask(string gameInstallDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(gameInstallDirectory))
+        {
+            Console.Error.WriteLine(
+                "Location:GameInstallDirectory is not set, so the task would not know where the clients are."
+            );
+            return 1;
+        }
+
+        System.Security.Principal.SecurityIdentifier user = System
+            .Security
+            .Principal
+            .WindowsIdentity.GetCurrent()
+            .User;
+        string file = Path.Combine(
+            Path.GetTempPath(),
+            "heroesreplay-firewall-task-" + Guid.NewGuid() + ".xml"
+        );
+        try
+        {
+            File.WriteAllText(
+                file,
+                FirewallRuleTask.Xml(user.Value, gameInstallDirectory),
+                System.Text.Encoding.Unicode
+            );
+            int code = Schtasks("/Create", "/TN", FirewallRuleTask.DefaultName, "/XML", file, "/F");
+            Console.WriteLine(
+                code == 0
+                    ? $"Task {FirewallRuleTask.DefaultName} adds the inbound rule for each client under {gameInstallDirectory} as SYSTEM, at startup, at logon, and when spectate (unelevated) starts it for a client with no rule. Remove it with `heroesreplay client firewall --remove-task`."
+                    : $"Could not register the {FirewallRuleTask.DefaultName} task."
+            );
+            return code;
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static int Schtasks(params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, "schtasks.exe")
+        )
+        {
+            UseShellExecute = false,
+        };
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using System.Diagnostics.Process process = System.Diagnostics.Process.Start(start);
+        process.WaitForExit();
+        return process.ExitCode == 0 ? 0 : 1;
     }
 
     private static int RunConfigure()
