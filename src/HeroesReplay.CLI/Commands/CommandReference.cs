@@ -461,6 +461,18 @@ public static class CommandReference
             ]
         ),
         new(
+            "services refresh",
+            "Spectate runs it between replays when `StackRefresh:Enabled` and the refresh is due (prod: every 30 days). By hand it ends a live stream for a minute or two: on DESKTOP-8SJEK72 only in a scheduled downtime. `--check` is read only.",
+            "Writes `%LOCALAPPDATA%\\HeroesReplay\\stack-refresh.json` (attempt, outcome, OBS versions) and appends to `logs\\stack-refresh.log`. Waits for `--after-pid` to exit, then does what `services shutdown` does without a power action (the stack, then `StopStream`/`StopRecord` and OBS closed), stops the Aspire dashboard (`StackRefresh:RestartDashboard`), runs the OBS update task when `StackRefresh:ObsUpdateTask` names one and OBS closed, clears `services.stop`, and starts the stack again through `HeroesReplay-live` (else `services start --supervise`). The stack is started again even when something did not stop cleanly.",
+            "0 when everything stopped and closed, the OBS update (if any) succeeded and the stack started again. 1 otherwise (`partial` or `failed` in the state file). `--check` exits 0."
+        ),
+        new(
+            "services install-obs-update-task",
+            "Once, from an elevated shell, as the user the stack runs as. Needs winget.",
+            "Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-obs-update`: `winget upgrade --id OBSProject.OBSStudio --exact --silent` with highest privileges and no trigger, so the unelevated stack refresh can start it with `schtasks /Run` and no UAC prompt. Nothing uses it until `StackRefresh:ObsUpdateTask` names it.",
+            "0 when schtasks registered (or deleted) the task. 1 when the shell is not elevated, winget is missing, or schtasks failed."
+        ),
+        new(
             "services install-task",
             "Run once from the release install on the stream PC. No administrator rights.",
             "Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-live` that runs `services start --supervise` at logon, then warns when Windows would not log that user on by itself after a restart (the `check autostart` reasons).",
