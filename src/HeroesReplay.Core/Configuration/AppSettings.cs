@@ -15,6 +15,7 @@ using HeroesReplay.Core.Replays;
 using HeroesReplay.Core.Retention;
 using HeroesReplay.Core.SelfUpdate;
 using HeroesReplay.Core.ServiceHost;
+using HeroesReplay.Core.ServiceHost.Refresh;
 using HeroesReplay.Core.ServiceHost.Logs;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Spectating;
@@ -66,6 +67,7 @@ public class AppSettings
     public ServiceRestartSettings ServiceRestart { get; set; } = new ServiceRestartSettings();
     public BattleNetAgentSettings BattleNetAgents { get; set; } = new BattleNetAgentSettings();
     public MachineHealthSettings MachineHealth { get; set; } = new MachineHealthSettings();
+    public StackRefreshSettings StackRefresh { get; set; } = new StackRefreshSettings();
     public string CurrentDirectory { get; } = Directory.GetCurrentDirectory();
     public string AssetsPath => Path.Combine(CurrentDirectory, "Assets");
     public string ContextsDirectory => Path.Combine(Location.DataDirectory, "Contexts");
