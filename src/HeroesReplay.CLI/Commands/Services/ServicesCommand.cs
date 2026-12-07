@@ -1141,7 +1141,7 @@ public class ServicesCommand : Command
             settings
         );
         Console.WriteLine(
-            $"Scheduled stack refresh: {(settings.Enabled ? "on" : "off (StackRefresh:Enabled)")}, every {settings.Interval.TotalDays:0.#} days, OBS {(settings.RestartObs ? "restarted" : "left running")}"
+            $"Scheduled stack refresh: {(settings.Enabled ? "on" : "off (StackRefresh:Enabled)")}, every {(settings.Interval.TotalDays >= 1 ? settings.Interval.TotalDays.ToString("0.#") + " days" : settings.Interval.ToString())}, OBS {(settings.RestartObs ? "restarted" : "left running")}"
                 + (
                     string.IsNullOrWhiteSpace(settings.ObsUpdateTask)
                         ? ", no OBS update."
