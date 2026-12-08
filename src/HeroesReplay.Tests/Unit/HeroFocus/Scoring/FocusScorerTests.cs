@@ -99,6 +99,72 @@ public class FocusScorerTests
         Assert.Equal(FocusGates.StrengthUnknown, unknownRefused.Gate);
     }
 
+    [Theory]
+    [InlineData(0, 0, 0.0)]
+    [InlineData(9, 0, 0.12)]
+    [InlineData(20, 1, 0.25)]
+    [InlineData(20, 2, 0.5)]
+    [InlineData(20, 3, 0.7)]
+    [InlineData(20, 4, 0.85)]
+    [InlineData(20, 5, 1.0)]
+    public void Expertise_IsTheHeroLevelTheReplayRecords(int level, int tier, double expected)
+    {
+        FocusCardPlayer star = Strong("Li-Ming", "Wiza");
+        star.HeroLevel = level;
+        star.MasteryTier = tier;
+
+        Assert.Equal(expected, Star(Card(1, star)).Parts["expertise"]);
+    }
+
+    [Fact]
+    public void Expertise_TakesAKnownRecordsGames_WhenTheySayMore()
+    {
+        // 100 games is half way from 20 to 500 on a logarithmic scale.
+        FocusCardPlayer hundred = Strong("Li-Ming", "Wiza", FocusFixtures.Strength(60, 100));
+        hundred.MasteryTier = 1;
+        FocusCardPlayer veteran = Strong("Li-Ming", "Wiza", FocusFixtures.Strength(600, 1000));
+        FocusCardPlayer levelHundred = Strong("Li-Ming", "Wiza", FocusFixtures.Strength(15, 25));
+        levelHundred.MasteryTier = 5;
+
+        Assert.Equal(0.5, Star(Card(1, hundred)).Parts["expertise"]);
+        Assert.Equal(1.0, Star(Card(2, veteran)).Parts["expertise"]);
+        Assert.Equal(1.0, Star(Card(3, levelHundred)).Parts["expertise"]);
+    }
+
+    [Theory]
+    [InlineData("Bronze 2", 0.0)]
+    [InlineData("Gold 1", 0.3333)]
+    [InlineData("Diamond 3", 0.6667)]
+    [InlineData("Master", 0.8333)]
+    [InlineData("Grandmaster", 1.0)]
+    [InlineData(null, 0.4)]
+    public void League_IsAWeightedPart_NeverAGate(string rank, double expected)
+    {
+        FocusCandidate candidate = Star(Card(1, Strong("Li-Ming", "Wiza"), rank: rank));
+
+        Assert.Equal(expected, candidate.Parts["league"]);
+        Assert.Null(candidate.Gate);
+    }
+
+    [Fact]
+    public void TheSameGame_RanksHigherFromAnExpert_AndInAHigherLeague()
+    {
+        FocusCardPlayer expert = Strong("Li-Ming", "Wiza");
+        expert.HeroLevel = 20;
+        expert.MasteryTier = 5;
+        FocusCardPlayer newcomer = Strong("Li-Ming", "Wiza");
+        newcomer.HeroLevel = 4;
+        newcomer.MasteryTier = 0;
+
+        double expertQuality = Star(Card(1, expert)).Quality;
+        double newcomerQuality = Star(Card(2, newcomer)).Quality;
+        double bronze = Star(Card(3, Strong("Li-Ming", "Wiza"), rank: "Bronze 1")).Quality;
+        double master = Star(Card(4, Strong("Li-Ming", "Wiza"), rank: "Master")).Quality;
+
+        Assert.True(expertQuality - newcomerQuality > 0.2, $"{expertQuality} {newcomerQuality}");
+        Assert.True(master > bronze);
+    }
+
     [Fact]
     public void ThePlayerFocusedThisWeek_WaitsOutTheCooldown()
     {

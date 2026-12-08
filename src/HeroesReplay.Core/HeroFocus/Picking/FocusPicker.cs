@@ -158,8 +158,12 @@ public sealed class FocusPicker
 
         if (!due)
         {
+            // The best candidate waits for the next hero gameplay slot when its hero or role is
+            // new, or when the player is clearly outstanding (#603): an ordinary pick would spend
+            // it as a match spectate.
             FocusCandidate standout = best.FirstOrDefault(candidate =>
                 candidate.Novelty >= settings.ReserveNoveltyAt
+                || candidate.Quality >= settings.ReserveQualityAt
             );
             return new FocusPlan
             {

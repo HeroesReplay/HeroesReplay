@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using HeroesReplay.Core.HeroFocus;
 using HeroesReplay.Core.MediaPolicy;
 using HeroesReplay.Core.YouTube.Playlists;
 using HeroesReplay.Core.YouTube.Publication;
@@ -16,7 +17,10 @@ public static class YouTubeQuotaPlan
     /// <summary>Videos with a draft note among the channel's 200 newest on 2026-10-22 (#507).</summary>
     private const double DraftShare = 0.43;
 
-    /// <summary>Focus-hero videos among the channel's 200 newest on 2026-10-22 (#507).</summary>
+    /// <summary>
+    /// Focus-hero videos among the channel's 200 newest on 2026-10-22 (#507), when the focus
+    /// settings are not given. With them the share is one in <c>Focus:Every</c> (#604).
+    /// </summary>
     private const double FocusShare = 0.17;
 
     /// <summary>
@@ -26,21 +30,32 @@ public static class YouTubeQuotaPlan
     /// focus-hero videos. Viewer reviews are too few to count. A clip is its own video and costs
     /// one more insert into <c>Clips</c> when that group is on; it is not counted here.
     /// </summary>
-    public static int PlaylistUnitsPerVideo(YouTubePlaylistSettings groups)
+    public static int PlaylistUnitsPerVideo(
+        YouTubePlaylistSettings groups,
+        HeroFocusSettings focus = null
+    )
     {
         groups ??= new YouTubePlaylistSettings();
+        double focusShare =
+            focus == null ? FocusShare
+            : focus.Enabled ? 1.0 / Math.Max(1, focus.Every)
+            : 0;
         double inserts =
             (groups.Map ? 1 : 0)
             + (groups.Mode ? 1 : 0)
             + (groups.Rank ? 1 : 0)
             + (groups.MapMode ? 1 : 0)
             + (groups.Draft ? DraftShare : 0)
-            + (groups.HeroFocus ? FocusShare : 0)
-            + (groups.HeroFocusRole ? FocusShare : 0);
+            + (groups.HeroFocus ? focusShare : 0)
+            + (groups.HeroFocusRole ? focusShare : 0);
         return (int)Math.Ceiling(inserts * YouTubeQuotaUnits.PlaylistItemInsert);
     }
 
-    public static string Describe(YouTubeSettings youtube, ReplayMediaPolicySettings media)
+    public static string Describe(
+        YouTubeSettings youtube,
+        ReplayMediaPolicySettings media,
+        HeroFocusSettings focus = null
+    )
     {
         youtube ??= new YouTubeSettings();
         media ??= new ReplayMediaPolicySettings();
@@ -60,14 +75,15 @@ public static class YouTubeQuotaPlan
             media.MinimumPublicInterval,
             media.MaxPublishAhead,
             PublicationSchedule.OrdinaryPublishPerDay(media),
-            PlaylistUnitsPerVideo(youtube.Playlists)
+            PlaylistUnitsPerVideo(youtube.Playlists, focus)
         );
     }
 
     /// <summary>Each way the settings cannot all hold. Empty when they fit.</summary>
     public static IReadOnlyList<string> Warnings(
         YouTubeSettings youtube,
-        ReplayMediaPolicySettings media
+        ReplayMediaPolicySettings media,
+        HeroFocusSettings focus = null
     )
     {
         youtube ??= new YouTubeSettings();
@@ -102,7 +118,7 @@ public static class YouTubeQuotaPlan
         }
 
         int library = Math.Min(Math.Max(0, youtube.LibraryUnitsPerDay), Math.Max(0, pool));
-        int filing = media.MaxPublicPerDay * PlaylistUnitsPerVideo(youtube.Playlists);
+        int filing = media.MaxPublicPerDay * PlaylistUnitsPerVideo(youtube.Playlists, focus);
         if (library > 0 && filing > library)
         {
             warnings.Add(

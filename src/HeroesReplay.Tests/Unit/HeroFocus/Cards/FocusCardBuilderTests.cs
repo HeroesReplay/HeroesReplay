@@ -116,7 +116,7 @@ public class FocusCardBuilderTests
         Assert.Equal("Hero 0", notable.Hero);
         Assert.Equal(500, notable.Second);
         Assert.True(notable.WipedTeam);
-        Assert.Equal(2, FocusCard.CurrentVersion);
+        Assert.Equal(3, FocusCard.CurrentVersion);
     }
 
     [Fact]
@@ -149,6 +149,32 @@ public class FocusCardBuilderTests
     [InlineData(98, null)]
     public void RegionName_NamesTheFourRegions(int id, string name) =>
         Assert.Equal(name, FocusCardBuilder.RegionName(id));
+
+    [Fact]
+    public void MasteryTier_IsTheReplaysTierForTheHeroPlayed_AndZeroBelowLevelFifteen()
+    {
+        var player = new Player
+        {
+            HeroAttributeId = "Luci",
+            CharacterLevel = 20,
+            HeroMasteryTiers = new List<HeroMasteryTier>
+            {
+                new() { HeroAttributeId = "Wiza", TierLevel = 2 },
+                new() { HeroAttributeId = "LUCI", TierLevel = 5 },
+            },
+        };
+        var newcomer = new Player { HeroAttributeId = "Leor", CharacterLevel = 3 };
+
+        Assert.Equal(5, FocusCardBuilder.MasteryTier(player, null));
+        Assert.Equal(0, FocusCardBuilder.MasteryTier(newcomer, null));
+        Assert.Equal(
+            2,
+            FocusCardBuilder.MasteryTier(
+                new Player { HeroMasteryTiers = player.HeroMasteryTiers },
+                new Hero("Li-Ming", "HeroWizard", "LiMing", "Wiza")
+            )
+        );
+    }
 
     private static FocusCardBuilder Builder() =>
         new(
