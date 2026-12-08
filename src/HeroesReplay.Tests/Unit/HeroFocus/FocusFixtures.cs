@@ -94,6 +94,9 @@ internal static class FocusFixtures
             AttributeId = attributeId,
             UnitId = unitId ?? "Hero" + attributeId,
             Role = role,
+            // A seasoned player on the hero (level 50): tests of expertise set their own.
+            HeroLevel = 20,
+            MasteryTier = 3,
             Stats = new Dictionary<string, double>
             {
                 ["SoloKills"] = kills,

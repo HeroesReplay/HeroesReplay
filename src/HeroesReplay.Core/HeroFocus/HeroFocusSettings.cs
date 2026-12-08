@@ -16,16 +16,24 @@ public sealed class HeroFocusSettings
     public bool Enabled { get; set; }
 
     /// <summary>
-    /// Every this many Standard replays the spectator plays, one is a focus replay: 3 is two
+    /// Every this many Standard replays the spectator plays, one is a focus replay: 2 is one
+    /// ordinary replay, then a focus, an even mix of match spectate and hero gameplay (#604); 3 is two
     /// ordinary replays, then a focus. Viewer requests play first and are not counted.
     /// </summary>
-    public int Every { get; set; } = 3;
+    public int Every { get; set; } = 2;
 
     /// <summary>
     /// While a focus is not due, the best candidate is held back from the ordinary picks when its
     /// novelty is at least this (an uncovered hero or role), so the next focus slot can take it.
     /// </summary>
     public double ReserveNoveltyAt { get; set; } = 0.8;
+
+    /// <summary>
+    /// While a focus is not due, the best candidate is also held back when its quality is at
+    /// least this: an outstanding, experienced player's game is kept for a hero gameplay slot
+    /// instead of being played as a match spectate (#603).
+    /// </summary>
+    public double ReserveQualityAt { get; set; } = 0.7;
 
     /// <summary>
     /// A pick that has not played this long after it was made (a stop, a release update, a crash)
@@ -75,8 +83,21 @@ public sealed class HeroFocusSettings
     /// <summary>The strength an unknown record counts as, 0 to 1.</summary>
     public double UnknownStrength { get; set; } = 0.3;
 
-    /// <summary>A candidate below this quality is never picked, however new its hero is.</summary>
-    public double QualityFloor { get; set; } = 0.45;
+    /// <summary>
+    /// Storm League games on the hero that count as full expertise when the player's Heroes
+    /// Profile record is known. The scale is logarithmic from <see cref="MinHeroGames"/>, so 100
+    /// games is half way to 500.
+    /// </summary>
+    public int ExpertGames { get; set; } = 500;
+
+    /// <summary>The league part of a match whose rank is not known, 0 to 1.</summary>
+    public double UnknownLeague { get; set; } = 0.4;
+
+    /// <summary>
+    /// A candidate below this quality is never picked, however new its hero is: the bar a player
+    /// clears for their replay to be a hero gameplay video instead of a match spectate (#603).
+    /// </summary>
+    public double QualityFloor { get; set; } = 0.6;
 
     /// <summary>(Kills + assists) per death that counts as a perfect KDA.</summary>
     public double KdaCap { get; set; } = 8;
@@ -141,10 +162,17 @@ public sealed class HeroFocusWeights
 
 public sealed class QualityWeights
 {
-    public double Performance { get; set; } = 0.40;
-    public double Strength { get; set; } = 0.35;
-    public double Build { get; set; } = 0.15;
-    public double Game { get; set; } = 0.10;
+    public double Performance { get; set; } = 0.35;
+    public double Strength { get; set; } = 0.15;
+
+    /// <summary>How much the player has played the hero: the replay's hero level, or their Heroes Profile games (#603).</summary>
+    public double Expertise { get; set; } = 0.25;
+
+    public double Build { get; set; } = 0.10;
+    public double Game { get; set; } = 0.05;
+
+    /// <summary>The match's league, Bronze to Grandmaster. A weight, never a floor (#603).</summary>
+    public double League { get; set; } = 0.10;
 }
 
 public sealed class PerformanceWeights

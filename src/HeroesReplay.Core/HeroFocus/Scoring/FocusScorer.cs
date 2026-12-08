@@ -6,6 +6,7 @@ using HeroesReplay.Core.HeroesProfile;
 using HeroesReplay.Core.HeroFocus.Cards;
 using HeroesReplay.Core.HeroFocus.Ledger;
 using HeroesReplay.Core.HeroFocus.Signatures;
+using HeroesReplay.Core.MediaPolicy;
 using HeroesReplay.Core.YouTube.Playlists;
 
 namespace HeroesReplay.Core.HeroFocus.Scoring;
@@ -257,8 +258,10 @@ public sealed class FocusScorer
 
         QualityWeights qw = settings.Weights?.Quality ?? new QualityWeights();
         double strength = Strength(player.Strength);
+        double expertise = Expertise(player);
         double build = BuildClarity(player.Build);
         double game = Game(card);
+        double league = League(card.Rank);
 
         parts["signature"] = Round(signatureScore);
         parts["kda"] = Round(kda);
@@ -267,15 +270,53 @@ public sealed class FocusScorer
         parts["won"] = won;
         parts["performance"] = Round(performance);
         parts["strength"] = Round(strength);
+        parts["expertise"] = Round(expertise);
         parts["build"] = Round(build);
         parts["game"] = Round(game);
+        parts["league"] = Round(league);
         return Weighted(
             (qw.Performance, performance),
             (qw.Strength, strength),
+            (qw.Expertise, expertise),
             (qw.Build, build),
-            (qw.Game, game)
+            (qw.Game, game),
+            (qw.League, league)
         );
     }
+
+    /// <summary>
+    /// How much the player has played the hero (#603), from the better of two facts. The replay's
+    /// own mastery tier: 0.25 at hero level 15, 0.5 at 25, 0.7 at 50, 0.85 at 75 and 1 at 100;
+    /// below 15, the hero level over 15 up to 0.2. Or their known Heroes Profile record: 0 at
+    /// <see cref="HeroFocusSettings.MinHeroGames"/> games, 1 at
+    /// <see cref="HeroFocusSettings.ExpertGames"/>, on a logarithmic scale.
+    /// </summary>
+    private double Expertise(FocusCardPlayer player)
+    {
+        double mastery = player.MasteryTier switch
+        {
+            >= 5 => 1,
+            4 => 0.85,
+            3 => 0.7,
+            2 => 0.5,
+            1 => 0.25,
+            _ => 0.2 * Math.Clamp(player.HeroLevel / 15.0, 0, 1),
+        };
+        FocusStrength strength = player.Strength;
+        double floor = Math.Max(1, settings.MinHeroGames);
+        double full = Math.Max(floor + 1, settings.ExpertGames);
+        double games =
+            strength?.IsKnown == true && strength.Games > floor
+                ? Math.Clamp(Math.Log(strength.Games / floor) / Math.Log(full / floor), 0, 1)
+                : 0;
+        return Math.Max(mastery, games);
+    }
+
+    /// <summary>The match's league: Bronze 0, each league a sixth more, Grandmaster 1.</summary>
+    private double League(string rank) =>
+        ReplayMediaRanks.Index(rank) is int league
+            ? league / 6.0
+            : Math.Clamp(settings.UnknownLeague, 0, 1);
 
     /// <summary>
     /// The mean of the three best signature percentiles: each stat against the hero's baseline,

@@ -383,7 +383,7 @@ public class CandidatesCommand : Command
                 : "-";
 
         return $"perf {Part("performance")} (sig {Part("signature")} kda {Part("kda")} part {Part("participation")} awards {Part("awards")} won {Part("won")}) "
-            + $"str {Part("strength")} build {Part("build")} game {Part("game")} | "
+            + $"str {Part("strength")} exp {Part("expertise")} build {Part("build")} game {Part("game")} lg {Part("league")} | "
             + $"hero {Part("novelty.hero")} role {Part("novelty.role")} build {Part("novelty.build")} map {Part("novelty.map")} "
             + $"league {Part("novelty.league")} region {Part("novelty.region")} comp {Part("novelty.comp")}";
     }

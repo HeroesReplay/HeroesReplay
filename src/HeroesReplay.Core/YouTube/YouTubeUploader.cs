@@ -1829,10 +1829,14 @@ public class YouTubeUploader : IYouTubeUploader
     {
         logger.LogInformation(
             "{QuotaPlan}",
-            YouTubeQuotaPlan.Describe(settings.YouTube, settings.ReplayMedia)
+            YouTubeQuotaPlan.Describe(settings.YouTube, settings.ReplayMedia, settings.Focus)
         );
         foreach (
-            string warning in YouTubeQuotaPlan.Warnings(settings.YouTube, settings.ReplayMedia)
+            string warning in YouTubeQuotaPlan.Warnings(
+                settings.YouTube,
+                settings.ReplayMedia,
+                settings.Focus
+            )
         )
         {
             logger.LogWarning("{QuotaPlanWarning}", warning);
