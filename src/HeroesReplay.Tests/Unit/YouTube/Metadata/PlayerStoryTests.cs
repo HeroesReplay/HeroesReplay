@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using HeroesReplay.Core.HeroFocus.Cards;
 using HeroesReplay.Core.MediaPolicy;
@@ -178,6 +179,67 @@ public sealed class PlayerStoryTests
                 On
             )
         );
+    }
+
+    [Fact]
+    public void AHeroGameplayVideo_TellsItsOwnPlayersStory_AndNoOneElses()
+    {
+        var input = new FullMatchMetadataInput
+        {
+            ReplayId = 65644212,
+            Map = "Cursed Hollow",
+            GameMode = "Storm League",
+            Rank = "Diamond 2",
+            Roster = new ReplayMediaPlayer[] { Blue("Kerrigan"), Red("Valla") },
+            HeroFocus = new HeroFocusFacts("Kerrigan", "Kerr", "Melee Assassin", null),
+            HeroFocusKda = "9/2/7",
+            HeroFocusMasteryTier = 5,
+            PlayerStories = new[]
+            {
+                Facts(0, "Kerrigan", new PlayerHistory { Games = 40, Streak = 2 }, career: 640),
+                Facts(1, "Valla", new PlayerHistory { Games = 40, Streak = 9 }),
+            },
+        };
+        var options = new FullMatchMetadataOptions
+        {
+            Titles = new YouTubeTitleSettings { PlayerStories = On },
+        };
+
+        // The replay id picks the wording: over many ids both expertise facts are said.
+        var hooks = new HashSet<string>();
+        for (int id = 65644200; id < 65644260; id++)
+        {
+            string title = FullMatchMetadataBuilder
+                .Build(input with { ReplayId = id }, options)
+                .Title;
+            Assert.StartsWith("Hero gameplay - ", title);
+            hooks.Add(title.Split(" - ")[1]);
+        }
+
+        Assert.Contains(hooks, hook => hook.Contains("640", StringComparison.Ordinal));
+        Assert.Contains(hooks, hook => hook.Contains("100+", StringComparison.Ordinal));
+        Assert.All(hooks, hook => Assert.Contains("Kerrigan", hook, StringComparison.Ordinal));
+
+        FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(input, options);
+        Assert.Contains(
+            "Story: The Blue Kerrigan player has played 640 Storm League games on Kerrigan.",
+            metadata.DescriptionLines
+        );
+        Assert.Contains(StatHookPicker.Attribution, metadata.DescriptionLines);
+        Assert.DoesNotContain(metadata.DescriptionLines, line =>
+            line.Contains("Valla player", StringComparison.Ordinal)
+        );
+
+        // Without the history, only the replay's own hero level is said.
+        FullMatchMetadata unread = FullMatchMetadataBuilder.Build(
+            input with
+            {
+                PlayerStories = null,
+            },
+            options
+        );
+        Assert.Null(unread.PlayerStory);
+        Assert.DoesNotContain(StatHookPicker.Attribution, unread.DescriptionLines);
     }
 
     [Fact]

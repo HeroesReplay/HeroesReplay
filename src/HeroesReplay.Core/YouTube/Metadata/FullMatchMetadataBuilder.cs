@@ -67,6 +67,13 @@ public sealed record FullMatchMetadataInput
     /// </summary>
     public string HeroFocusPlayer { get; init; }
 
+    /// <summary>
+    /// The gameplay player's mastery tier on their hero, from the replay (#603): 3 is hero level
+    /// 50, 4 is 75, 5 is 100 or more. A hero gameplay title may say the level (#607). 0 when
+    /// lower or unknown.
+    /// </summary>
+    public int HeroFocusMasteryTier { get; init; }
+
     /// <summary>Caller sets this only after completion and media validation. It is not inferred.</summary>
     public bool IsCompleteRecording { get; init; }
     public string Winner { get; init; }
@@ -237,6 +244,13 @@ public static class FullMatchMetadataBuilder
                 ? (titles.Highlights ?? new HighlightSettings()).BuildLabel(focusBuild, focusHero)
             : gameplayLine != null ? highlights?.BuildLabel(gameplayLine.PlayerIndex, gameplayHero)
             : null;
+        // The gameplay player's own history (#607): the one video where a story is about the hero
+        // on screen. It can word the title, and its line goes in the description.
+        PlayerStorySettings stories = titles.PlayerStories;
+        PlayerStoryFacts gameplayStory =
+            gameplayHero == null || stories?.Enabled != true
+                ? null
+                : GameplayStory(input.PlayerStories, focusedPlayer, gameplayHero);
         string gameplayTitle =
             gameplayHero == null
                 ? null
@@ -249,6 +263,11 @@ public static class FullMatchMetadataBuilder
                         gameplayLine,
                         input.Insights,
                         events,
+                        input.HeroFocusMasteryTier,
+                        PlayerStoryPicker.IsMain(gameplayStory, stories)
+                            ? gameplayStory.CareerGames ?? 0
+                            : 0,
+                        PlayerStoryPicker.IsOneTrick(gameplayStory, stories),
                         titles
                     ),
                     focusSkin,
@@ -273,17 +292,25 @@ public static class FullMatchMetadataBuilder
                 : null;
         string hookTitle = Clean(hook?.Title, 80);
 
-        // A player story goes in the description only: a match spectate title names no one
-        // player's story, and the camera does not follow them.
+        // A match spectate's story goes in the description only: its title names no one player's
+        // story, and the camera does not follow them. A hero gameplay video's story is its own
+        // player's.
         PlayerStory story =
-            gameplayTitle == null && titles.PlayerStories?.Enabled == true
+            gameplayStory != null
+                ? PlayerStoryPicker.Pick(
+                    new[] { gameplayStory },
+                    replayId,
+                    Array.Empty<string>(),
+                    stories
+                )
+            : gameplayTitle == null && stories?.Enabled == true
                 ? PlayerStoryPicker.Pick(
                     input.PlayerStories,
                     replayId,
                     Named(featuredHero),
                     titles.PlayerStories
                 )
-                : null;
+            : null;
         string storyTitle = Clean(story?.Title, 80);
         string storyLine = storyTitle == null ? null : Clean(story.Line, 400);
 
@@ -572,6 +599,9 @@ public static class FullMatchMetadataBuilder
         PlayerLine line,
         MatchInsights insights,
         IReadOnlyList<TeamKillClip> events,
+        int masteryTier,
+        int careerGames,
+        bool oneTrick,
         YouTubeTitleSettings titles
     )
     {
@@ -612,10 +642,33 @@ public static class FullMatchMetadataBuilder
                 award == null ? null
                 : award.Kind == AwardKind.HatTrick ? "a hat trick"
                 : FeatHighlights.Count(award),
+            MasteryTier = masteryTier,
+            CareerGames = careerGames,
+            OneTrick = oneTrick,
             Objective = leads
                 ? FeatHighlights.Share(objective.Leader.Share) + " of " + objective.Label
                 : null,
         };
+    }
+
+    /// <summary>
+    /// The gameplay player's history among the replay's: the one on their team and hero, or the
+    /// only one on that hero.
+    /// </summary>
+    private static PlayerStoryFacts GameplayStory(
+        IReadOnlyList<PlayerStoryFacts> players,
+        ReplayMediaPlayer focused,
+        string hero
+    )
+    {
+        List<PlayerStoryFacts> matches = (players ?? Array.Empty<PlayerStoryFacts>())
+            .Where(player =>
+                player?.History?.IsKnown == true
+                && HeroDraft.SameName(player.Hero, hero)
+                && (focused == null || player.Team == focused.Team)
+            )
+            .ToList();
+        return matches.Count == 1 ? matches[0] : null;
     }
 
     /// <summary><c>12/0/9</c> as kills, deaths and assists, or null.</summary>

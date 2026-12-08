@@ -298,7 +298,7 @@ A title is one line of at most 100 characters. It never names a date, an MMR, or
 
 **Hero gameplay:** `Hero gameplay - Unkillable Teleport Li-Ming: 12/0/9 - [new skin] - Map - Mode - Rank - [draft note] - ReplayId` (`HeroGameplayTitle`).
 
-- **The hook** names the hero, with its guide build when the build is significant (the rules under Builds in a title, below), and says what the player's own score screen proves. `HeroGameplayTitle.Lines` holds about 110 wordings in tiers. The strongest fact the player has picks the tier, and the replay id picks one of that tier's wordings, so a replay always gets the same title and the channel does not repeat one. `YouTube:Titles:HeroGameplay:Hooks` false writes the plain `Teleport Li-Ming 12/0/9`.
+- **The hook** names the hero, with its guide build when the build is significant (the rules under Builds in a title, below), and says what the player's own score screen proves. `HeroGameplayTitle.Lines` holds about 125 wordings in tiers. The strongest fact the player has picks the tier, and the replay id picks one of that tier's wordings and the expertise wordings (#607), so a replay always gets the same title and the channel does not repeat one. `YouTube:Titles:HeroGameplay:Hooks` false writes the plain `Teleport Li-Ming 12/0/9`.
 
   | Tier | The player has | Example |
   | --- | --- | --- |
@@ -314,6 +314,7 @@ A title is one line of at most 100 characters. It never names a date, an MMR, or
   | Damage | 35% or more of the team's hero damage (`DamageShare`) | `Gul'dan deals 38% of the team's hero damage` |
   | Strong | 5 or more kills and assists per death, 8 or more of them (`StrongRatio`, `StrongTakedowns`) | `Sharp Muradin: 5/2/9` |
   | Plain | Any score | `Rexxar in action: 3/7/4` |
+  | Expertise (joins the strongest tier, #607) | Hero level 50, 75 or 100 on the hero, which the replay records as a mastery tier (#603). Or, from the player's Heroes Profile history, 300 or more Storm League games on the hero (`PlayerStories:MainMinCareerGames`), or the hero in 70% of their recent games (`OneTrickMinShare`) | `Level 100+ Lúcio: 0/1/5`, `640-game Kerrigan main: 9/2/7`, `Murky one-trick: 4/6/9` |
 
 - **What a wording may say.** No wording says or implies who won ("wins", "carries the team"), and none claims more than its fact: "Unkillable" needs no deaths, "dominates" needs the dominant tier. A wording is never "insane" or "best ever". `HeroGameplayTitleTests` checks every line.
 - **The score** is the focus pick's own score screen, or for a request the player's line in `insights.json`; a request without insights gets `Hero gameplay - Illidan - Dragon Shire - …`.
@@ -421,7 +422,7 @@ The download role fills each waiting focus card's human players with a `History`
 | Best hero | `Signature hero: Tyrael (8-2 lately)` | Their highest such win rate, at least 60% (`BestMinWinRate`). | 55 |
 | Climb or slide | `On the rise: Muradin, +51 MMR` | At least 50 MMR (`ClimbMinMmr`) over the last 20 games (`MmrGames`), with 10 or more of them (`ClimbMinGames`) and none moving more than 60 (`ClimbMaxGameMmr`). | 40 + half the MMR |
 
-The highest score wins. Each kind rotates five to seven wordings by replay id. A hero the title names as `Ft. X` is skipped, and a hero gameplay video has no story. The numbers go on a `Story:` line after the `Stats:` line, for example `Story: The Red Dehaka player came into this game on 7 Storm League losses in a row.`, and the Heroes Profile attribution is added as for a hook.
+The highest score wins. Each kind rotates five to seven wordings by replay id. A hero the title names as `Ft. X` is skipped. A hero gameplay video tells only its own player's story (#607): the `Story:` line, and in the title the games on the hero or the one-trick (above). The numbers go on a `Story:` line after the `Stats:` line, for example `Story: The Red Dehaka player came into this game on 7 Storm League losses in a row.`, and the Heroes Profile attribution is added as for a hook.
 
 Calibration (2026-11-22, 2,950 games of 70 players in 7 replays from the October corpus): a settled MMR moves a median 3.8 points a game, 7.7 at the 90th percentile, so 20 even games drift about 20 points and 50 is a real run. Five of the 7 replays got a story: two win streaks, two loss streaks and a +79 climb. A fresh account moved +780 over 6 games, which is placement, hence `ClimbMaxGameMmr`. `players/matches` answers the newest 100 games, so lines count games, not days.
 
