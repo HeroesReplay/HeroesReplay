@@ -181,7 +181,7 @@ public sealed class PlayerStoryTests
     }
 
     [Fact]
-    public void Title_TheStoryLeads_AndItsLineAndTheAttributionGoInTheDescription()
+    public void TheStory_StaysOutOfTheTitle_AndItsLineAndTheAttributionGoInTheDescription()
     {
         FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(
             new FullMatchMetadataInput
@@ -203,12 +203,15 @@ public sealed class PlayerStoryTests
             }
         );
 
+        // The camera does not follow the Kerrigan player, so a match spectate title does not lead
+        // with their story (#601).
         Assert.Equal(
-            "Kerrigan rides a 9-game win streak - Cursed Hollow - Storm League - Diamond 2 - 65644212",
+            "Match spectate - Cursed Hollow - Storm League - Diamond 2 - 65644212",
             metadata.Title
         );
         Assert.Equal("Kerrigan rides a 9-game win streak", metadata.PlayerStory);
-        Assert.Equal(StatHookPicker.Attribution, metadata.DescriptionLines[0]);
+        Assert.StartsWith("Match spectate: ", metadata.DescriptionLines[0]);
+        Assert.Equal(StatHookPicker.Attribution, metadata.DescriptionLines[1]);
         Assert.Contains(
             "Story: The Blue Kerrigan player came into this game on 9 Storm League wins in a row.",
             metadata.DescriptionLines
@@ -234,7 +237,10 @@ public sealed class PlayerStoryTests
             new FullMatchMetadataOptions { Titles = new YouTubeTitleSettings() }
         );
 
-        Assert.Equal("Cursed Hollow - Storm League - Diamond 2 - 65644212", metadata.Title);
+        Assert.Equal(
+            "Match spectate - Cursed Hollow - Storm League - Diamond 2 - 65644212",
+            metadata.Title
+        );
         Assert.Null(metadata.PlayerStory);
         Assert.DoesNotContain(StatHookPicker.Attribution, metadata.DescriptionLines);
     }

@@ -281,14 +281,51 @@ A paid request that ends at 16:00 that day publishes at 16:00, as soon as it is 
 
 ## What the video contains
 
-A full match title is one line of at most 100 characters. It never names a date, an MMR, or who won. Without match highlights (below) it does not name a pentakill or a team wipe either. With them, one hero's own pentakill can lead the title, never a wipe shared across players.
+A full-length video is one of two kinds, and its title and description say which (#601):
 
-- Ordinary: `Volskaya Foundry - Storm League - Diamond - 65389750`.
-- A reward that names a player: `Illidan focus - Dragon Shire - Storm League - Diamond 3 - 65550001`. The title never names the Twitch viewer. The hero, here and on the description's `Featured:` line, is the catalog's English name of the hero that player played (below), not the replay's character name, which is in the uploader's game language (a Russian client writes `Диабло` for Diablo). Videos uploaded before that keep their old `Featured:` text.
-- A paid upload that does not name a player has the ordinary title. The requestor is credited in the description only.
-- A new hero in the match: `Ft. Xal'atath - Volskaya Foundry - Storm League - Diamond - 65389750`. Ft. means featuring. One hero only. When the reward already leads with that hero, the title does not say her twice.
+- **Match spectate.** The calculators' camera moves between all ten heroes. The title starts `Match spectate - ` and names the heroes the camera followed most, never one hero's score.
+- **Hero gameplay.** The camera follows one hero for the whole match, and shows the rest of the game only while that hero is dead: the cycle's focus pick (#433), or a viewer request that named a player. The title starts `Hero gameplay - ` and is about that hero.
 
-The ordinary title does not say MVP. With match highlights on, the game's own MVP award, read from the replay, can lead it, whichever team the MVP was on. The heroes in the title come from the parsed replay, in the catalog's English name: the hero unit the game spawned for each player (`HeroDemonHunter` is Valla), then the lobby hero attribute outside ARAM, then the character name. In ARAM the lobby attribute is the hero the player had selected before the game assigned one, so it is never used there (#348).
+The owner chose these two names on 2026-12-08 after a viewer asked, under a video titled `MVP Dragonflight Deathwing 6/0/6 - Haunted Mines - …`, why the camera did not follow "the person the video is about". That video was a match spectate: the camera followed Deathwing for 37 s of 16 minutes. On 176 Storm League replays, 69% of titles led with one hero's performance, and that hero had 9.7% of the camera on average. A title never says "full match". Videos uploaded before template 13 keep their old titles.
+
+A title is one line of at most 100 characters. It never names a date, an MMR, or who won.
+
+**Match spectate:** `Match spectate - Leoric, Thrall & Johanna - [hook] - [Ft. X] - Map - Mode - Rank - [draft note] - ReplayId` (`MatchSpectateTitle`).
+
+- **The heroes** are the ones the focus timeline followed most (`insights.json` `focus.players`): the top two at 10% of the camera or more (`YouTube:Titles:MatchSpectate:PairMinShare`), then others at 12% or more (`MinShare`), at most 3 (`MaxHeroes`). On 176 Storm League replays the most followed hero had 20% of the camera, the top two 35% and the top three 48%; a third hero reached 12% in 71% of games. A hero both teams play is named once. Without match insights (`YouTube:Titles:Highlights:Enabled` off, or no `insights.json`) the title names no heroes: `Match spectate - Volskaya Foundry - Storm League - Diamond - 65389750`.
+- **The hook** is a match highlight (below) about the match itself (a comeback, a core race, Juice Pirates, the solo lane pair), or a pentakill or repeated triple kills of a hero the title already names. One hero's score, award, MVP or story never leads a video the camera did not give them; those stay in the description and the tags.
+- **Too long.** The draft note goes first, then the new-hero part, then the mode while a rank stays (the `Mode:` line and the tags keep it). Then the hook's shorter wordings, the third hero, the hook, the rank, and last the heroes.
+
+**Hero gameplay:** `Hero gameplay - Unkillable Teleport Li-Ming: 12/0/9 - [new skin] - Map - Mode - Rank - [draft note] - ReplayId` (`HeroGameplayTitle`).
+
+- **The hook** names the hero, with its guide build when the build is significant (the rules under Builds in a title, below), and says what the player's own score screen proves. `HeroGameplayTitle.Lines` holds about 110 wordings in tiers. The strongest fact the player has picks the tier, and the replay id picks one of that tier's wordings, so a replay always gets the same title and the channel does not repeat one. `YouTube:Titles:HeroGameplay:Hooks` false writes the plain `Teleport Li-Ming 12/0/9`.
+
+  | Tier | The player has | Example |
+  | --- | --- | --- |
+  | Pentakill | A pentakill of their own | `Pentakill Teleport Li-Ming: 14/2/6` |
+  | Deathless carry | No deaths and 8 or more kills (`DeathlessCarryKills`) | `Unkillable Teleport Li-Ming: 12/0/9` |
+  | Dominant | 10 or more kills and at most 1 death (`DominantKills`, `DominantMaxDeaths`) | `Valla on a rampage: 14/1/6` |
+  | Triple kills | 2 or more triple kills (`Highlights:TripleKillMinBursts`) | `Kael'thas lands 2 triple kills: 9/3/4` |
+  | MVP | The game's MVP award | `Dragonflight Deathwing earns MVP: 6/0/6` |
+  | Award or objective | A standout award with its count, or the map objective's standout | `9 clutch heals for Rehgar: 1/3/9` |
+  | Deathless | No deaths and 8 or more kills plus assists (`DeathlessTakedowns`) | `Ranger Tyrande stays alive all game: 5/0/16` |
+  | Kills | 10 or more kills (`ManyKills`) | `Imperius racks up 13 kills: 13/5/19` |
+  | Assists | 15 or more assists and at most 3 deaths (`ManyAssists`, `ManyAssistsMaxDeaths`) | `Li Li holds the team together: 1/2/19` |
+  | Damage | 35% or more of the team's hero damage (`DamageShare`) | `Gul'dan deals 38% of the team's hero damage` |
+  | Strong | 5 or more kills and assists per death, 8 or more of them (`StrongRatio`, `StrongTakedowns`) | `Sharp Muradin: 5/2/9` |
+  | Plain | Any score | `Rexxar in action: 3/7/4` |
+
+- **What a wording may say.** No wording says or implies who won ("wins", "carries the team"), and none claims more than its fact: "Unkillable" needs no deaths, "dominates" needs the dominant tier. A wording is never "insane" or "best ever". `HeroGameplayTitleTests` checks every line.
+- **The score** is the focus pick's own score screen, or for a request the player's line in `insights.json`; a request without insights gets `Hero gameplay - Illidan - Dragon Shire - …`.
+- **Too long.** The draft note goes first, then the mode while a rank stays. Then another wording of the same fact, then the build, then a weaker fact's wording. A new skin (`YouTube:Titles:Skins`) outlives all of those, and goes before the score and the rank.
+
+The other rules of both kinds:
+
+- A reward that names a player is a hero gameplay video: `Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond 3 - 65550001` (it was `Illidan focus - …` before template 13). The title never names the Twitch viewer. The hero, here and on the description's `Featured:` line, is the catalog's English name of the hero that player played (below), not the replay's character name, which is in the uploader's game language (a Russian client writes `Диабло` for Diablo). Videos uploaded before that keep their old `Featured:` text.
+- A paid upload that does not name a player is a match spectate. The requestor is credited in the description only.
+- A new hero in a match spectate: `Match spectate - Ft. Xal'atath - Volskaya Foundry - Storm League - Diamond - 65389750`. Ft. means featuring. One hero only, and not when the title already names her for her screen time. A hero gameplay title has no `Ft.` part; the description's `Featuring:` line still names the new hero.
+
+The heroes in the title come from the parsed replay, in the catalog's English name: the hero unit the game spawned for each player (`HeroDemonHunter` is Valla), then the lobby hero attribute outside ARAM, then the character name. In ARAM the lobby attribute is the hero the player had selected before the game assigned one, so it is never used there (#348).
 
 A draft note is added before the replay id when the current hero-select roles are not one tank, one bruiser, one healer, and a ranged assassin. Those roles are Tank, Bruiser, Melee Assassin, Ranged Assassin, Healer, and Support. Johanna plus Chen is a tank and a bruiser, so that draft is left alone. A tank talent overrides the catalog role: Varian is a Bruiser in hero select, but Varian with Taunt (`VarianTaunt`, level 4) counts as a tank, so Muradin plus Taunt Varian is a double tank and Taunt Varian plus Chen is left alone (issue #187). The talent comes from the replay's tracker events. The note is the whole match when both teams share it (`Cursed Hollow - Storm League - Diamond - No healer - 65550001`) and names the team when they differ (`Blue no tank, Red double healer`). A hero the catalog cannot match, or a hero with no current role, suppresses that team's note. A normal draft adds nothing.
 
@@ -337,11 +374,11 @@ The labels go into four places:
 
 Titles from the corpus:
 
-- `Cursed Hollow - Storm League - Gold 4 - Red split push - 65636323`
-- `Alterac Pass - Storm League - Silver 2 - Blue dive - 65635953`
-- `Sky Temple - Storm League - Master - Red triple sustain - 65641053`
-- `Ft. Xal'atath - Alterac Pass - Storm League - Bronze 2 - Red glass cannon - 65644212`
-- `Ft. Xal'atath - Haunted Mines - Storm League - Bronze 1 - Red triple specialist - 65636653`
+- `Match spectate - Cursed Hollow - Storm League - Gold 4 - Red split push - 65636323`
+- `Match spectate - Alterac Pass - Storm League - Silver 2 - Blue dive - 65635953`
+- `Match spectate - Sky Temple - Storm League - Master - Red triple sustain - 65641053`
+- `Match spectate - Ft. Xal'atath - Alterac Pass - Storm League - Bronze 2 - Red glass cannon - 65644212`
+- `Match spectate - Ft. Xal'atath - Haunted Mines - Storm League - Bronze 1 - Red triple specialist - 65636653`
 
 To retune, download a fresh corpus into a scratch folder (not `Data\Standard`), run `heroesreplay calculators compositions --directory <folder> --output report.md`, change the thresholds, run it again, and copy each game share into `Frequencies` (or `TeamCompositionSettings.CorpusFrequencies`).
 
@@ -364,15 +401,15 @@ A hook takes the draft note's slot, just before the replay id, so it is the firs
 
 With `CommunityWording` (true in `appsettings.json`), each kind rotates six wordings by replay id instead of one, so the channel does not repeat a title shape: `Valla hard-counters Alexstrasza`, `Dynamic duo: Valla + Whitemane`, `Genji on home turf`, `Forgot to ban Qhira?`, `Meta monster Mal'Ganis`, `Unloved Medivh this patch`. The powerhouse set borrows the community's own forms from the Blizzard forums' balance threads, `X OP, nerf Chen` and `Busted? Top-3 X this patch` (the number is `ExtremesCount`); Chen himself gets `Chen OP. Nerf Chen. (For real)`. The first wording of each kind is the plain one above. Off, the plain wording is the only one.
 
-A hero the title already names, as `X focus` or `Ft. X`, is skipped, and so is any pair with that hero. Heroes are matched to the statistics by the heroes-data2 `AttributeId`, which is Heroes Profile's `attribute_id`. Each kind has its own switch: `Counters`, `Duos`, `BestMap`, `SlipsTheBan`, `WorstMap`, `PatchExtremes`.
+A hero the title already names as `Ft. X` is skipped, and so is any pair with that hero. A hero gameplay title takes no hook. Heroes are matched to the statistics by the heroes-data2 `AttributeId`, which is Heroes Profile's `attribute_id`. Each kind has its own switch: `Counters`, `Duos`, `BestMap`, `SlipsTheBan`, `WorstMap`, `PatchExtremes`.
 
-The numbers go on a `Stats:` line in the description, for example `Stats: Valla and Whitemane won 56.7% of 577 games together (Storm League, patch 2.57).` Heroes Profile's terms require the attribution on the same screen as its data, so whenever a hook is used the second description line, right after the Twitch link and inside what YouTube shows before "more", is `Data provided by Heroes Profile: https://www.heroesprofile.com/`. The `Stats:` label is not one the library pass reads (`Map:`, `Mode:`, `Rank:`, `Build:`, `Draft:`, `Featured:`), and a hook is never a bare number, so `TryReadTitleId` and the playlist filing read a hooked title the same way.
+The numbers go on a `Stats:` line in the description, for example `Stats: Valla and Whitemane won 56.7% of 577 games together (Storm League, patch 2.57).` Heroes Profile's terms require the attribution on the same screen as its data, so whenever a hook is used the line right after the Twitch link, inside what YouTube shows before "more", is `Data provided by Heroes Profile: https://www.heroesprofile.com/`. The `Stats:` label is not one the library pass reads (`Map:`, `Mode:`, `Rank:`, `Build:`, `Draft:`, `Featured:`), and a hook is never a bare number, so `TryReadTitleId` and the playlist filing read a hooked title the same way.
 
 The statistics are one file per major patch and game type, `Data\HeroesProfile\hero-stats\2.57-sl.json`, keyed by `attribute_id`: each hero's wins and games on every map (and its ban rate there), against each enemy hero, and with each ally. The download role writes it, never spectate. While hooks are on it checks every `HeroesProfileApi:HeroStats:CheckInterval` (1 h) and fetches the newest major patch again when the file is older than `RefreshInterval` (24 h), for each `GameTypes` entry (Storm League). Files of patches older than the newest two are deleted. Spectate uses the file for the replay's own patch and game type only when it is younger than `MaxAge` (72 h); a missing, unreadable, or stale file leaves the title as before. `heroesreplay heroesprofile hero-stats` fetches it once by hand. The calls and their limits are in `docs/heroesprofile-api.md`.
 
 ### Player stories
 
-A title can lead with what one player's own Storm League games before the match say about them (`YouTube:Titles:PlayerStories`). It is on in dev and prod and off in the base file. A story names the hero, never the player: `Dehaka, 7 losses deep. Redemption arc?`, not a BattleTag.
+A match spectate's description can say what one player's own Storm League games before the match say about them (`YouTube:Titles:PlayerStories`). It is on in dev and prod and off in the base file. A story names the hero, never the player: `Dehaka, 7 losses deep. Redemption arc?`, not a BattleTag. Until template 13 the story led the title; a match spectate title no longer names one player's story, because the camera does not follow them (#601). The wordings in the table are the story's own title form, kept in `youtube-entry.json` as `PlayerStory`.
 
 The download role fills each waiting focus card's human players with a `History` summary from Heroes Profile's `players/matches` (`PlayerHistoryRefresh`, after the strength step; the calls are in `docs/heroesprofile-api.md`). Only the summary is kept on the card, never the games: how many games, the streak, the MMR change, the record on this hero, and whether it is their best or worst hero. Spectate reads the card when it loads the replay (the card is deleted once the replay is spectated) and `PlayerStoryPicker` picks at most one story. Every count stops strictly before the match's time and leaves out the match itself, so a story never tells the result. A private profile is marked `Private` and never told; a failed or out-of-budget lookup is `Unknown` and retried after `RetryAfter` (6 h).
 
@@ -384,13 +421,13 @@ The download role fills each waiting focus card's human players with a `History`
 | Best hero | `Signature hero: Tyrael (8-2 lately)` | Their highest such win rate, at least 60% (`BestMinWinRate`). | 55 |
 | Climb or slide | `On the rise: Muradin, +51 MMR` | At least 50 MMR (`ClimbMinMmr`) over the last 20 games (`MmrGames`), with 10 or more of them (`ClimbMinGames`) and none moving more than 60 (`ClimbMaxGameMmr`). | 40 + half the MMR |
 
-The highest score wins. Each kind rotates five to seven wordings by replay id. A focus title (`X focus`) wins the lead, and a hero the title already names is skipped; with a highlight title, the story goes in the description only. The numbers go on a `Story:` line after the `Stats:` line, for example `Story: The Red Dehaka player came into this game on 7 Storm League losses in a row.`, and the Heroes Profile attribution is added as for a hook.
+The highest score wins. Each kind rotates five to seven wordings by replay id. A hero the title names as `Ft. X` is skipped, and a hero gameplay video has no story. The numbers go on a `Story:` line after the `Stats:` line, for example `Story: The Red Dehaka player came into this game on 7 Storm League losses in a row.`, and the Heroes Profile attribution is added as for a hook.
 
 Calibration (2026-11-22, 2,950 games of 70 players in 7 replays from the October corpus): a settled MMR moves a median 3.8 points a game, 7.7 at the 90th percentile, so 20 even games drift about 20 points and 50 is a real run. Five of the 7 replays got a story: two win streaks, two loss streaks and a +79 climb. A fresh account moved +780 over 6 games, which is placement, hence `ClimbMaxGameMmr`. `players/matches` answers the newest 100 games, so lines count games, not days.
 
 ### Match highlights
 
-With `YouTube:Titles:Highlights:Enabled` (on in dev and prod, off in the base file), the title leads with one highlight read from the replay itself (issue #412). The highlights name heroes, builds and the shape of the match. They never say who won, because the MVP can be on either team and the video is the match. Struggling players and teams are never called out.
+With `YouTube:Titles:Highlights:Enabled` (on in dev and prod, off in the base file), the replay's own match insights reach the title and the description (issue #412). A match spectate title takes the heroes it names from them, and one highlight as its hook; the description lists every highlight. The highlights name heroes, builds and the shape of the match. They never say who won, because the MVP can be on either team and the video is the match. Struggling players and teams are never called out.
 
 **Where the facts come from.**
 
@@ -398,14 +435,14 @@ With `YouTube:Titles:Highlights:Enabled` (on in dev and prod, off in the base fi
 - It writes them next to the recording as `insights.json`.
 - A failure is logged, and the entry is written without highlights.
 
-**Title layout.** `[X focus] - highlight - [Ft. X] - Map - Mode - Rank - [draft note] - ReplayId`, for example `Deathless Teleport Li-Ming 12/0/9 - Garden of Terror - Storm League - Master - 65581797`.
+**Title layout.** The hook follows the heroes of a match spectate title (above): `Match spectate - Valla, Muradin & Orphea - Insane comeback - Garden of Terror - Master - 65581797`.
 
-- **Too long.** Over 100 characters, the draft note goes first, then the highlight's shorter wordings are tried (without the build, then without the score). If none fits, the title is built as before.
+- **Which highlights may be the hook (#601).** A kind about no one hero: `CoreRace`, `Comeback`, `JuicePirates`, and `SoloLane` when both solo laners are known (`Solo lane Chen vs Thrall`). `Pentakill` and `TripleKill` only for a hero the title already names for their screen time. The other kinds in the table below (`Award`, `DeathlessCarry`, `KillLeader`, `ObjectiveStandout`, `Mvp`, `MostFollowed`, and `SoloLane` for one team) are about one hero's performance: they are never a match spectate's hook, and are the description's `Highlights:` line and the tags only. A hero gameplay title says the same facts about its own hero through its own wordings.
+- **Too long.** The hook's shorter wordings are tried (without the build) before the third hero goes, and the hook goes before the rank.
 - **No bare number.** No part is a bare number, so the replay id stays the first all-digit part.
-- **Named-player requests.** A request that named a player keeps its `X focus` lead, and takes only a highlight about no one hero.
 - **Featured hero.** A highlight about the featured new hero replaces its `Ft.` part.
 
-**What can lead.** The first kind in `Order` that the match has wins. The default order is `Pentakill`, `TripleKill`, `CoreRace`, `Comeback`, `Award`, `DeathlessCarry`, `KillLeader`, `ObjectiveStandout`, `SoloLane`, `Mvp`, `MostFollowed`: rarest first, with the objective standout after the kill standouts so it leads only when no kill feat does (#512). A name in `Order` that is no kind is ignored, so an older config that still lists the removed `CampDrought` starts as before. Every kind is a positive call-out about a hero or the match; a team is never called out for what it did not do, so a team's camp count stays on the neutral `Camps:` line of the description:
+**The kinds.** The first kind in `Order` that the match has, and that the title may carry, is the hook; the first the match has at all gives the tags. The default order is `Pentakill`, `TripleKill`, `CoreRace`, `Comeback`, `Award`, `DeathlessCarry`, `KillLeader`, `ObjectiveStandout`, `SoloLane`, `Mvp`, `MostFollowed`: rarest first, with the objective standout after the kill standouts so it leads only when no kill feat does (#512). A name in `Order` that is no kind is ignored, so an older config that still lists the removed `CampDrought` starts as before. Every kind is a positive call-out about a hero or the match; a team is never called out for what it did not do, so a team's camp count stays on the neutral `Camps:` line of the description:
 
 | Kind | Title | When | Measured on 545 local games |
 | --- | --- | --- | --- |
@@ -452,7 +489,12 @@ None of these lines starts with a label the library pass reads.
 - `heroesreplay youtube preview --replay <file> [--insights]` prints the title, description and tags a replay would get, offline.
 - `heroesreplay calculators insights --directory <folder> --recursive --output report.md` measures how often each insight fires on a corpus. The thresholds are in `Insights`.
 
-The description starts with `Twitch: https://twitch.tv/saltysadism`, then the Heroes Profile attribution when a statistics hook was used, `Full match.` when the recording completed, the replay id, the Heroes Profile match link, date, build, map, mode, rank, the featured hero when one was named, the draft note with its composition labels, `Featuring:` when a new hero is in the title, the `Stats:` line of a hook, the `Story:` line of a player story, each pentakill as a highlight (`Highlights: Valla pentakill (team wipe)` when it wiped the team), and the requestor when it was a paid upload. The Blue and Red roster lines name each player without the BattleTag number, because YouTube turns `#1234` into a hashtag. Average MMR is not written. The winner is not included. Category id is `20`. Tags come from the map, mode, rank, hero, those events, and each composition label. The entry records `TemplateVersion` 11 (10 had no player stories, 9 had no triple kill, objective or award highlights, 8 no focus-hero titles, 7 no match highlights, 6 no statistics hook).
+The description starts with the line that says which kind of video it is (#601), because YouTube shows the top of a description under the title:
+
+- `Match spectate: the camera follows the action across all ten heroes, not one player.`, then for the heroes the title names `Most screen time: Leoric 21%, Thrall 19%, Johanna 14%.` (each share rounded down).
+- `Hero gameplay: the camera follows Li-Ming for the whole match, and shows the rest of the game only while Li-Ming is dead.`
+
+Then `Twitch: https://twitch.tv/saltysadism`, the Heroes Profile attribution when a statistics hook or a player story was used, `Complete match recording.` when the recording completed (`Full match.` before template 13), the replay id, the Heroes Profile match link, date, build, map, mode, rank, the featured hero when one was named, the draft note with its composition labels, `Featuring:` when a new hero is in the title, the `Stats:` line of a hook, the `Story:` line of a player story, each pentakill as a highlight (`Highlights: Valla pentakill (team wipe)` when it wiped the team), and the requestor when it was a paid upload. The Blue and Red roster lines name each player without the BattleTag number, because YouTube turns `#1234` into a hashtag. Average MMR is not written. The winner is not included. Category id is `20`. Tags come from the map, mode, rank, hero, those events, the kind of video (`Match spectate` or `Hero gameplay`), each composition label, and the heroes a match spectate title names. The entry records `TemplateVersion` 13 (12 and earlier had no `Match spectate` or `Hero gameplay` mode in the title or the description, and led a full match title with one hero's highlight or story; 10 had no player stories, 9 had no triple kill, objective or award highlights, 8 no focus-hero titles, 7 no match highlights, 6 no statistics hook).
 
 Every `videos.insert`, full match or clip, is built by `UploadBody` with the `snippet,status` parts:
 

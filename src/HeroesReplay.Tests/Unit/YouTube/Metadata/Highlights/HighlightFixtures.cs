@@ -114,7 +114,18 @@ internal static class HighlightFixtures
                     },
                 },
             },
-            Focus = new FocusInsights { Top = new FocusShare(1, 0, "Valla", 300, 0.3) },
+            Focus = new FocusInsights
+            {
+                Top = new FocusShare(1, 0, "Valla", 300, 0.3),
+                Players = new[]
+                {
+                    new FocusShare(1, 0, "Valla", 300, 0.3),
+                    new FocusShare(2, 0, "Muradin", 220, 0.22),
+                    new FocusShare(5, 1, "Orphea", 160, 0.16),
+                    new FocusShare(0, 0, "Li-Ming", 90, 0.09),
+                    new FocusShare(6, 1, "Thrall", 50, 0.05),
+                },
+            },
         };
 
     public static HighlightContext Context(

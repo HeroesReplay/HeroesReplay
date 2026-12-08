@@ -144,13 +144,13 @@ public class MatchDraftTests
         );
 
         Assert.Equal(
-            "Cursed Hollow - Storm League - Diamond - Red dive - 65550001",
+            "Match spectate - Cursed Hollow - Storm League - Diamond - Red dive - 65550001",
             metadata.Title
         );
         Assert.Contains("Draft: Blue double bruiser, Red dive", metadata.DescriptionLines);
         Assert.Contains("Dive", metadata.Tags);
         Assert.Contains("Heroes of the Storm", metadata.Tags);
-        Assert.Equal("12", metadata.TemplateVersion);
+        Assert.Equal("13", metadata.TemplateVersion);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class MatchDraftTests
         );
 
         Assert.Equal(
-            "The Lost Vikings focus - Tomb of the Spider Queen - Storm League - Grandmaster - 65550001",
+            "Hero gameplay - The Lost Vikings - Tomb of the Spider Queen - Storm League - Grandmaster - 65550001",
             metadata.Title
         );
         Assert.Contains(

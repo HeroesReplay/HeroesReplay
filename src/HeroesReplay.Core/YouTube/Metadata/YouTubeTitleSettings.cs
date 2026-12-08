@@ -69,6 +69,13 @@ public class YouTubeTitleSettings
     /// </summary>
     public HighlightSettings Highlights { get; set; } = new HighlightSettings();
 
+    /// <summary>Which heroes a match spectate title names (<c>YouTube:Titles:MatchSpectate</c>, #601).</summary>
+    public MatchSpectateTitleSettings MatchSpectate { get; set; } =
+        new MatchSpectateTitleSettings();
+
+    /// <summary>The wordings of a hero gameplay title (<c>YouTube:Titles:HeroGameplay</c>, #601).</summary>
+    public HeroGameplayTitleSettings HeroGameplay { get; set; } = new HeroGameplayTitleSettings();
+
     /// <summary>Clip titles from the clip's own facts (<c>YouTube:Titles:Clips</c>).</summary>
     public ClipTitleSettings Clips { get; set; } = new ClipTitleSettings();
 

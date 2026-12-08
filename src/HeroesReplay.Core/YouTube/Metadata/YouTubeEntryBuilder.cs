@@ -76,11 +76,27 @@ public static class YouTubeEntryBuilder
             }
         );
 
-        var lines = new List<string> { "Twitch: https://twitch.tv/saltysadism" };
+        // The line that says which kind of video this is stays first, with a match spectate's
+        // screen time under it: YouTube shows the top of a description under the title. The
+        // Twitch link follows them.
+        var lines = new List<string>();
         if (metadata.DescriptionLines != null)
         {
             lines.AddRange(metadata.DescriptionLines);
         }
+
+        int top =
+            lines.Count > 0 && metadata.ModeLine != null && lines[0] == metadata.ModeLine ? 1 : 0;
+        if (
+            top == 1
+            && lines.Count > 1
+            && lines[1].StartsWith(MatchSpectateTitle.ScreenTimeLabel, StringComparison.Ordinal)
+        )
+        {
+            top = 2;
+        }
+
+        lines.Insert(top, "Twitch: https://twitch.tv/saltysadism");
 
         return new YouTubeEntry
         {

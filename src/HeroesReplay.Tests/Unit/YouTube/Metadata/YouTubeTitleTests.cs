@@ -29,7 +29,7 @@ public class YouTubeTitleTests
         );
 
         Assert.Equal(
-            "Ft. Xal'atath - Volskaya Foundry - Storm League - Diamond - 65550001",
+            "Match spectate - Ft. Xal'atath - Volskaya Foundry - Storm League - Diamond - 65550001",
             entry.Title
         );
         Assert.Contains(entry.DescriptionLines, line => line == "Featuring: Xal'atath");
@@ -45,7 +45,10 @@ public class YouTubeTitleTests
             new YouTubeSettings()
         );
 
-        Assert.Equal("Volskaya Foundry - Storm League - Diamond - 65550001", entry.Title);
+        Assert.Equal(
+            "Match spectate - Volskaya Foundry - Storm League - Diamond - 65550001",
+            entry.Title
+        );
         Assert.DoesNotContain(entry.DescriptionLines, line => line.StartsWith("Featuring:"));
     }
 
@@ -59,7 +62,10 @@ public class YouTubeTitleTests
 
         YouTubeEntry entry = YouTubeEntryBuilder.Create(ReplayWith("Xal'atath"), settings);
 
-        Assert.Equal("Volskaya Foundry - Storm League - Diamond - 65550001", entry.Title);
+        Assert.Equal(
+            "Match spectate - Volskaya Foundry - Storm League - Diamond - 65550001",
+            entry.Title
+        );
         Assert.DoesNotContain("Ft.", entry.Title, StringComparison.Ordinal);
     }
 
@@ -81,14 +87,14 @@ public class YouTubeTitleTests
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
         Assert.Equal(
-            "Xal'atath focus - Volskaya Foundry - Storm League - Diamond - 65550001",
+            "Hero gameplay - Xal'atath - Volskaya Foundry - Storm League - Diamond - 65550001",
             entry.Title
         );
         Assert.DoesNotContain("Ft.", entry.Title, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void NamedPlayer_KeepsADifferentNewHero()
+    public void NamedPlayer_LeavesADifferentNewHeroToTheDescription()
     {
         LoadedReplay loaded = ReplayWith("Illidan", "Xal'atath");
         loaded.RewardQueueItem = new RewardQueueItem
@@ -105,9 +111,10 @@ public class YouTubeTitleTests
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
         Assert.Equal(
-            "Illidan focus - Ft. Xal'atath - Volskaya Foundry - Storm League - Diamond - 65550001",
+            "Hero gameplay - Illidan - Volskaya Foundry - Storm League - Diamond - 65550001",
             entry.Title
         );
+        Assert.Contains("Featuring: Xal'atath", entry.DescriptionLines);
     }
 
     [Fact]
@@ -128,7 +135,10 @@ public class YouTubeTitleTests
             new FullMatchMetadataOptions { Titles = new YouTubeTitleSettings() }
         );
 
-        Assert.Equal("Illidan focus - Dragon Shire - Storm League - Diamond - 7", metadata.Title);
+        Assert.Equal(
+            "Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond - 7",
+            metadata.Title
+        );
         Assert.DoesNotContain("ViewerZZ", metadata.Title, StringComparison.Ordinal);
         Assert.Contains("Requested by: ViewerZZ", metadata.Description);
     }
@@ -140,9 +150,9 @@ public class YouTubeTitleTests
         {
             ReplayId = 65550001,
             Map = "Tomb of the Spider Queen",
-            GameMode = "Storm League " + new string('x', 30),
+            GameMode = "Storm League",
             Rank = "Grandmaster",
-            FocusHero = "Illidan",
+            FocusHero = "The Lost Vikings",
             NamedPlayer = true,
         };
 
@@ -185,7 +195,10 @@ public class YouTubeTitleTests
             new FullMatchMetadataOptions { Titles = titles }
         );
 
-        Assert.Equal("Ft. Newer - Dragon Shire - Storm League - Diamond - 42", featured.Title);
+        Assert.Equal(
+            "Match spectate - Ft. Newer - Dragon Shire - Storm League - Diamond - 42",
+            featured.Title
+        );
         Assert.Contains("Featuring: Newer", featured.DescriptionLines);
 
         FullMatchMetadata quiet = FullMatchMetadataBuilder.Build(
@@ -195,7 +208,7 @@ public class YouTubeTitleTests
             },
             new FullMatchMetadataOptions { Titles = titles }
         );
-        Assert.Equal("Dragon Shire - Storm League - Diamond - 42", quiet.Title);
+        Assert.Equal("Match spectate - Dragon Shire - Storm League - Diamond - 42", quiet.Title);
 
         FullMatchMetadata closed = FullMatchMetadataBuilder.Build(
             Match(Played, "Newer") with
@@ -225,7 +238,11 @@ public class YouTubeTitleTests
             }
         );
 
-        Assert.StartsWith("Ft. Xal'atath - Dragon Shire", metadata.Title, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Match spectate - Ft. Xal'atath - Dragon Shire",
+            metadata.Title,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -261,7 +278,7 @@ public class YouTubeTitleTests
             }
         );
 
-        Assert.Equal("Cursed Hollow - Storm League - Diamond - 9", metadata.Title);
+        Assert.Equal("Match spectate - Cursed Hollow - Storm League - Diamond - 9", metadata.Title);
         Assert.DoesNotContain(metadata.DescriptionLines, line => line.StartsWith("Draft:"));
     }
 
