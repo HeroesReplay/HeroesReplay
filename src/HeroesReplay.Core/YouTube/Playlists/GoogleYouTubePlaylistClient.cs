@@ -142,6 +142,35 @@ public sealed class GoogleYouTubePlaylistClient : IYouTubePlaylistClient
         return privacy;
     }
 
+    public async Task<IReadOnlyDictionary<string, long>> ViewsAsync(
+        IReadOnlyList<string> videoIds,
+        CancellationToken cancellationToken
+    )
+    {
+        var views = new Dictionary<string, long>(StringComparer.Ordinal);
+        if (videoIds == null || videoIds.Count == 0)
+        {
+            return views;
+        }
+
+        YouTubeService youtube = await ServiceAsync(cancellationToken).ConfigureAwait(false);
+        VideosResource.ListRequest request = youtube.Videos.List("statistics");
+        request.Id = string.Join(",", videoIds.Take(50));
+        request.MaxResults = 50;
+        VideoListResponse response = await request
+            .ExecuteAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (Video video in response?.Items ?? Array.Empty<Video>())
+        {
+            if (!string.IsNullOrWhiteSpace(video?.Id) && video.Statistics?.ViewCount is ulong count)
+            {
+                views[video.Id] = (long)Math.Min(count, long.MaxValue);
+            }
+        }
+
+        return views;
+    }
+
     public async Task<YouTubePlaylistsPage> PlaylistsAsync(
         string pageToken,
         CancellationToken cancellationToken

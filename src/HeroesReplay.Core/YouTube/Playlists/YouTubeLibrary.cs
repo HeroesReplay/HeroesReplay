@@ -11,6 +11,7 @@ using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.YouTube.Publication;
 using HeroesReplay.Core.YouTube.Quota;
 using HeroesReplay.Core.YouTube.Search;
+using HeroesReplay.Core.YouTube.Views;
 using Microsoft.Extensions.Logging;
 
 namespace HeroesReplay.Core.YouTube.Playlists;
@@ -221,6 +222,8 @@ public class YouTubeLibrary : IYouTubeLibrary
             await ResolveAsync(index, record, recordPath, pass, now, cancellationToken)
                 .ConfigureAwait(false);
             index.Save(indexPath);
+            await RefreshViewsAsync(record, data, budget, now, cancellationToken)
+                .ConfigureAwait(false);
 
             YouTubePlaylistCache cache = LoadCache();
             pass.Planned = Pending(Plan(record), cache);
@@ -360,6 +363,89 @@ public class YouTubeLibrary : IYouTubeLibrary
                 grace,
                 string.Join("; ", late.Take(10))
             );
+        }
+    }
+
+    /// <summary>
+    /// Reads the view count of public videos uploaded inside <c>YouTube:LibraryViewsWindow</c>
+    /// whose count is missing or older than <c>LibraryViewsMaxAge</c> (#608): the ones never read
+    /// first, then the oldest read, 50 a call, at most <c>LibraryViewCallsPerPass</c> calls. The
+    /// counts go to <c>Data\youtube-views.json</c>; the record is not touched. A day's reads for
+    /// 6,500 videos are about 130 units.
+    /// </summary>
+    private async Task RefreshViewsAsync(
+        Dictionary<string, YouTubeLibraryVideo> record,
+        string data,
+        Budget budget,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        YouTubeSettings youtube = settings.YouTube;
+        if (!youtube.LibraryViews || youtube.LibraryViewCallsPerPass <= 0)
+        {
+            return;
+        }
+
+        string path = YouTubeViewStore.PathFor(data);
+        YouTubeViewStore store = YouTubeViewStore.Load(path);
+        List<string> due = record
+            .Values.Where(video =>
+                string.Equals(video.PrivacyStatus, "public", StringComparison.Ordinal)
+                && (video.UploadedAt ?? video.PublishAt) is DateTimeOffset uploaded
+                && now - uploaded <= youtube.LibraryViewsWindow
+                && (
+                    !store.Videos.TryGetValue(video.VideoId, out YouTubeViewCount count)
+                    || now - count.ReadAt >= youtube.LibraryViewsMaxAge
+                )
+            )
+            .OrderBy(video =>
+                store.Videos.TryGetValue(video.VideoId, out YouTubeViewCount count)
+                    ? count.ReadAt
+                    : DateTimeOffset.MinValue
+            )
+            .ThenBy(video => video.VideoId, StringComparer.Ordinal)
+            .Select(video => video.VideoId)
+            .Take(youtube.LibraryViewCallsPerPass * 50)
+            .ToList();
+        int read = 0;
+        try
+        {
+            foreach (string[] batch in due.Chunk(50))
+            {
+                if (!budget.TrySpend(YouTubeQuotaUnits.List))
+                {
+                    break;
+                }
+
+                IReadOnlyDictionary<string, long> views = await playlists
+                    .ViewsAsync(batch, cancellationToken)
+                    .ConfigureAwait(false);
+                foreach (KeyValuePair<string, long> video in views)
+                {
+                    store.Videos[video.Key] = new YouTubeViewCount
+                    {
+                        Views = video.Value,
+                        ReadAt = now,
+                    };
+                    read++;
+                }
+            }
+        }
+        finally
+        {
+            // What was read before a quota refusal or a stop is kept.
+            if (read > 0)
+            {
+                store.Save(path);
+                logger.LogInformation(
+                    "Read the view count of {Read} of {Due} video(s) due; {Known} known in {File}.",
+                    read,
+                    due.Count,
+                    store.Videos.Count,
+                    YouTubeViewStore.FileName
+                );
+            }
         }
     }
 

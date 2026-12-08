@@ -101,6 +101,22 @@ public class YouTubeSettings
     public int LibraryLookupsPerPass { get; set; } = 50;
 
     /// <summary>
+    /// The library pass also reads the view count of the channel's public videos (#608), into
+    /// <c>Data\youtube-views.json</c>, for <c>youtube views</c>. One videos.list call (1 unit) reads
+    /// 50 videos.
+    /// </summary>
+    public bool LibraryViews { get; set; } = true;
+
+    /// <summary>A video's view count is read again once it is this old.</summary>
+    public TimeSpan LibraryViewsMaxAge { get; set; } = TimeSpan.FromDays(1);
+
+    /// <summary>Only videos uploaded this recently are read: an older video's count barely moves.</summary>
+    public TimeSpan LibraryViewsWindow { get; set; } = TimeSpan.FromDays(90);
+
+    /// <summary>View count calls one library pass may make, 50 videos each.</summary>
+    public int LibraryViewCallsPerPass { get; set; } = 10;
+
+    /// <summary>
     /// Which playlist groups the library pass files public videos into.
     /// </summary>
     public YouTubePlaylistSettings Playlists { get; set; } = new YouTubePlaylistSettings();

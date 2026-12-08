@@ -567,6 +567,14 @@ Upload OAuth is the `youtube.upload` scope. The library pass (listing, playlist 
 
 Renaming or retitling published videos is not part of the pass. That stays in `tools/youtube-fix-descriptions.cs`.
 
+## View counts
+
+The library pass also reads how often the channel's videos were watched (#608), so the mix of match spectate and hero gameplay can be judged on views, not guessed.
+
+- **What it reads.** The `statistics` part of `videos.list`: one call, 1 unit, for 50 videos. Each pass reads at most `YouTube:LibraryViewCallsPerPass` (10) calls: public videos uploaded inside `LibraryViewsWindow` (90 days) whose count is missing or older than `LibraryViewsMaxAge` (1 day), the ones never read first. At 72 uploads a day that is about 6,500 videos and 130 units a day. `YouTube:LibraryViews` false turns it off.
+- **Where it goes.** `Data\youtube-views.json`, each video id with its count and when it was read. It is its own file, rewritten whole: the library record is append-only, and a count changes every day. Only the library pass writes it, under the pass's lock. A dry run reads nothing.
+- **The report.** `heroesreplay youtube views` reads the record and the counts, calls nothing, and prints the videos, total views, mean and median for each kind: match spectate, hero gameplay (a focus pick's `Hero focus:` line, or a request's `Featured:` line) and clips. Then each kind by the week it was uploaded, and hero gameplay by hero (`--hero-videos`, 3 by default). Comparing the weeks before and after template 13 and `Focus:Every` 2 shows what the change did.
+
 ## Playlists
 
 `YouTube:Playlists` lists the groups, one switch each. A playlist is created public the first time a video needs it, at most `YouTube:LibraryMaxNewPlaylistsPerPass` (3) per pass (see The library pass). Its title is its key: the same facts always give the same title, at most 150 characters (YouTube's limit). A video goes into each playlist at most once, even when two groups give the same title.
