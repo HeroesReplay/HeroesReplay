@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -53,6 +54,50 @@ public class ReplayDetailTests
             detail.Players
         );
     }
+
+    /// <summary>
+    /// The fields the two-score pick reads (#605), as Heroes Profile answered for 66934053 on
+    /// 2026-12-08: <c>hero_level</c> is a bucket from level 15 and a number below it, a player
+    /// without an award has no award object, and the experience is one total a minute per team.
+    /// </summary>
+    private const string Rich = """
+        {"game_type":"Storm League","game_length":970,"winner":1,"players":[
+          [{"team":0,"hero":{"name":"Lúcio"},"hero_level":"100+","match_award":{"title":"Clutch Healer"},"score":{"kills":0,"deaths":1,"assists":5,"takedowns":5}},
+           {"team":0,"hero":{"name":"Leoric"},"hero_level":3,"match_award":[],"score":{"kills":2,"deaths":6,"assists":3,"takedowns":5}}],
+          [{"team":1,"hero":{"name":"Deathwing"},"hero_level":"15-25","match_award":{"title":"MVP"},"score":{"kills":6,"deaths":0,"assists":6,"takedowns":12}}]
+        ],
+        "experience_breakdown":{"data":[
+          {"team":0,"data":[{"TotalXP":1000},{"TotalXP":2000},{"TotalXP":3000},{"TotalXP":4400},{"TotalXP":5000},{"TotalXP":6000},{"TotalXP":7000}]},
+          {"team":1,"data":[{"TotalXP":1000},{"TotalXP":2000},{"TotalXP":3000},{"TotalXP":4000},{"TotalXP":5500},{"TotalXP":6500},{"TotalXP":7700}]}
+        ]}}
+        """;
+
+    [Fact]
+    public async Task Detail_ReadsTheHeroLevelTheMvpAndTheExperienceCurve()
+    {
+        var http = new ScriptedHttp(_ => Json(Rich));
+        using ServiceProvider services = HeroesProfileHttpServices(http);
+
+        ReplayDetail detail = await Service(services)
+            .GetDetailAsync(66934053, CancellationToken.None);
+
+        Assert.Equal(new[] { 5, 0, 1 }, detail.Players.Select(player => player.MasteryTier));
+        Assert.Equal(new[] { false, false, true }, detail.Players.Select(player => player.Mvp));
+        Assert.Equal(new ReplayExperience(7, 1, 0.0952, 0.0952), detail.Experience);
+    }
+
+    [Theory]
+    [InlineData("100+", 5)]
+    [InlineData("75-100", 4)]
+    [InlineData("50-75", 3)]
+    [InlineData("25-50", 2)]
+    [InlineData("15-25", 1)]
+    [InlineData("14", 0)]
+    [InlineData("3", 0)]
+    [InlineData("", 0)]
+    [InlineData(null, 0)]
+    public void HeroLevel_IsAMasteryTier(string heroLevel, int tier) =>
+        Assert.Equal(tier, ReplayDetail.MasteryTierOf(heroLevel));
 
     [Fact]
     public async Task ScoringACandidate_AndThenItsRankBadge_IsOneCall()

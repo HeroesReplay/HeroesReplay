@@ -70,7 +70,7 @@ Read every .StormReplay in a folder, one file at a time, with units, events and 
 
 ## `calculators interest`
 
-Read every .StormReplay in a folder, one file at a time, with events and statistics, and score each from its score screen the way the download role scores Heroes Profile candidates before a download (HeroesProfileApi:Interest): deathless carry, kill leader, long takedown streak, time on fire, multi-kills, game length and league. Then how often each signal fires and how the totals spread. A replay is counted once by its id. Reads the heroes-data2 catalog under Location:DataDirectory. Read-only.
+Read every .StormReplay in a folder, one file at a time, with events and statistics, and score each from its score screen the way the download role scores Heroes Profile candidates before a download (HeroesProfileApi:Interest): in two scores (#605). The gameplay score is about the best player: deathless carry, kill leader, long takedown streak, time on fire, multi-kills, and an expert (a high hero level who played well). The match score is about the game: lead changes on experience, how far the winner was behind, a close or one-sided finish, and game length. The league counts in both. Then how often each signal fires and how the totals spread. A replay is counted once by its id. Reads the heroes-data2 catalog under Location:DataDirectory. Read-only.
 
 - **Options:** `--directory` (`-d`, required), `--recursive`, `--output` (`-o`)
 - **Before:** A folder of replays (`--directory`, `--recursive` for subfolders) and the heroes-data2 catalog under `Location:DataDirectory`. The points and thresholds are `HeroesProfileApi:Interest`.

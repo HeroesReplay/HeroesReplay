@@ -60,4 +60,55 @@ public sealed class ReplayInterestSettings
     public string HighRank { get; set; } = "Diamond";
 
     public int HighRankPoints { get; set; } = 10;
+
+    /// <summary>
+    /// The mastery tier a player needs to be an expert on their hero (#605): 5 is hero level 100,
+    /// 4 is 75. 0 turns the signal off. At tier 5 with the two numbers below, 24% of 176 Storm
+    /// League replays have such a player; at tier 4 with 8 and 5 it was 43%, too many to mean much.
+    /// </summary>
+    public int ExpertMasteryTier { get; set; } = 5;
+
+    /// <summary>Kills plus assists an expert needs, and how many per death, to have played well.</summary>
+    public int ExpertTakedowns { get; set; } = 10;
+
+    public double ExpertRatio { get; set; } = 6;
+
+    public int ExpertPoints { get; set; } = 25;
+
+    /// <summary>More points when that expert is also the game's MVP.</summary>
+    public int ExpertMvpPoints { get; set; } = 10;
+
+    /// <summary>
+    /// Times the team ahead on experience changed, from the fourth minute, for a contested game
+    /// (#605). 3 or more in 23% of 80 Storm League games. 0 turns the signal off.
+    /// </summary>
+    public int LeadChanges { get; set; } = 3;
+
+    public int LeadChangesPoints { get; set; } = 15;
+
+    /// <summary>
+    /// The winner was at some minute this far behind on experience, as a share of the two teams'
+    /// mean: 30% of games at 0.10.
+    /// </summary>
+    public double ComebackDeficit { get; set; } = 0.10;
+
+    public int ComebackPoints { get; set; } = 10;
+
+    /// <summary>A larger deficit, 9% of games at 0.20; its points replace the smaller one's.</summary>
+    public double BigComebackDeficit { get; set; } = 0.20;
+
+    public int BigComebackPoints { get; set; } = 20;
+
+    /// <summary>The teams ended this close on experience: 15% of games under 0.05.</summary>
+    public double CloseFinishGap { get; set; } = 0.05;
+
+    public int CloseFinishPoints { get; set; } = 10;
+
+    /// <summary>
+    /// The teams ended this far apart and the lead never changed: a one-sided game. Half of all
+    /// games end over 0.20 apart; with no lead change it takes points away.
+    /// </summary>
+    public double OneSidedGap { get; set; } = 0.20;
+
+    public int OneSidedPoints { get; set; } = -10;
 }

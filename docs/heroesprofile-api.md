@@ -29,7 +29,7 @@ Hand-written partials of `HeroesProfileClient` sit next to `Generated/` and use 
 | One match | `GET /replays?after={id-1}` then pick `replayID` |
 | Reward search (map and rank rewards) | `GET /replays?after={id}&game_type=…&game_map=…` (every match after `after`, oldest first, up to 1,000; there is no rank or MMR filter) |
 | Rank badge, and a rank reward's candidates (#429) | `GET /replay/{replayID}` (average `player_mmr`), then `GET /mmr/tier?game_type=…&mmr=…`. Each game type has its own ladder: on 2026-10-13, 2,750 was Platinum 4 in `sl`, Diamond 4 in `qm` and Platinum 2 in `aram` |
-| A listed candidate's score screen (interest pick, #510) | `GET /replay/{replayID}` (`players[]` per team, each with `team`, `hero.name` and `score`; `game_length` in seconds). The same cached answer serves the rank badge |
+| A listed candidate's score screen (interest pick, #510, #605) | `GET /replay/{replayID}` (`players[]` per team, each with `team`, `hero.name`, `hero_level`, `match_award` and `score`; `game_length` in seconds; `winner`; `experience_breakdown`). The same cached answer serves the rank badge |
 | Hero statistics: newest patch | `GET /patches` (newest `game_version` with `valid_globals`; `2.57.0.98348` is major `2.57`) |
 | Hero statistics: ids | `GET /heroes` (`id`, `name`, `attribute_id`) |
 | Hero statistics: every hero on every map | `GET /heroes/stats?timeframe_type=major&timeframe=2.57&game_type=sl&group_by_map=true` (one object per map, a `data` row per hero: `hero_id`, `wins`, `games_played`, `ban_rate`) |
@@ -55,15 +55,18 @@ A Twitch reward request is different (#351): the viewer paid for that replay, so
 
 The download is `HeroesProfileClient.DownloadReplayAsync`, a hand-written partial over the generated `/download/replay` request: the generated error mapping has no 403, so Kiota would drop that body. An error answer throws `HeroesProfileApiException` with the status and the body's `error.code`. It reads at most 16 KB of an error body and keeps only that code, and only when it is a short token (letters, digits, `_`, `-`, `.`), so no other body text reaches a log or `requests.json`.
 
-### Interest pick (#510)
+### Interest pick (#510, #605)
 
-With `HeroesProfileApi:Interest:Enabled` (on in dev; off in base and prod until its numbers are reviewed), the download role does not simply take the lowest current-patch id. For one download it:
+With `HeroesProfileApi:Interest:Enabled` (on in dev and prod, off in the base file), the download role does not simply take the lowest current-patch id. For one download it:
 
 1. **Lists the candidates.** It keeps the page's first `Candidates` (20) current-patch replays that are still inside their media window.
-2. **Reads each score screen.** It asks for each one's `/replay/{id}`, within `DetailTimeout` (20 s each). The answer is cached for 30 minutes, so the rank badge of the replay it takes needs no second call.
-3. **Downloads the best.** `ReplayInterest` scores each candidate from facts on its score screen, and the highest score is downloaded. The listing cursor then moves past every candidate it scored.
+2. **Reads each one's `/replay/{id}`,** within `DetailTimeout` (20 s each). The answer is cached for 30 minutes, so the rank badge of the replay it takes needs no second call.
+3. **Scores each twice.** `ReplayInterest` gives a gameplay score, for how good a hero gameplay video the best player would make, and a match score, for how good a match spectate the game would make. Every part is a fact in the answer; nothing is estimated.
+4. **Downloads the best of the kind that is due.** With focus replays on, one download in `Focus:Every` (2) takes the highest gameplay score and the others the highest match score, so the queue holds both kinds. With them off it takes the highest total. The listing cursor then moves past every candidate it scored.
 
-What scores (the points only rank one page's candidates against each other):
+The spectator still decides which replay is a hero gameplay session, from the parsed replay's focus card (`FocusScorer`); the pick only fills the queue with both kinds. Nothing read here reaches a title: the winner helps pick a replay and is never named.
+
+The gameplay score (the points only rank one page's candidates against each other):
 
 | Signal | When it counts |
 |---|---|
@@ -72,15 +75,33 @@ What scores (the points only rank one page's candidates against each other):
 | Long takedown streak | 25 or more takedowns without dying |
 | Time on fire | 420 s or more on fire (10% of games) |
 | Multi-kills | A player whose score-screen `multikill` is 8 or more (6.6% of games). The value runs past 5 (10 or more in 1% of games), so it counts multi-kills rather than measuring one |
-| Long game | 25 minutes or more |
-| Short game | Under 13 minutes; this one takes points away |
-| League | Diamond or higher, when the listing names a rank |
+| Expert | A player at hero level 100 or more (`ExpertMasteryTier` 5) with 10 or more kills and assists (`ExpertTakedowns`), 6 or more per death (`ExpertRatio`); more points when they are the MVP. 24% of 176 Storm League replays have one, so a page of 20 candidates almost always does |
 
-**Failures.** A candidate whose detail fails or times out is not scored. With none scored, the role takes the lowest id as before.
+The match score:
 
-**Cost.** At about 30 downloads a day, 20 candidates each is about 600 `/replay/{id}` calls a day, roughly 0.4% of its weekly allowance. The list calls don't change.
+| Signal | When it counts | Of 80 Storm League games, 2026-12-08 |
+|---|---|---|
+| Lead changes | The team ahead on experience changed 3 or more times (`LeadChanges`) | 23% |
+| Comeback | The winner was 10% or more behind on experience at some minute (`ComebackDeficit`); more points at 20% (`BigComebackDeficit`) | 30%, and 9% |
+| Close finish | The teams ended under 5% apart (`CloseFinishGap`) | 15% |
+| One-sided | The teams ended 20% or more apart and the lead never changed (`OneSidedGap`); this one takes points away | half the games end 20% or more apart |
+| Long game | 25 minutes or more | |
+| Short game | Under 13 minutes; this one takes points away | |
 
-**Tuning.** `heroesreplay calculators interest --directory <corpus> --recursive` scores local replays from their own score screens with the same scorer, and reports how often each signal fires.
+The league (Diamond or higher, when the listing names a rank) counts in both scores, and once in the total.
+
+**What the fields are.**
+
+- `hero_level` is the player's level on the hero in the game, the same fact a replay records as a mastery tier: `15-25` is tier 1, `25-50` tier 2, `50-75` tier 3, `75-100` tier 4, `100+` tier 5, and a level below 15 is a bare number (checked against the parsed replay of 66934053, 2026-12-08, every player). In that sample 9.5% of players were at 100 or more, and 15% of games had such a player who was also the MVP or a kill standout.
+- `match_award.title` is the award's name; `MVP` is the game's MVP. A player without an award has no award object.
+- `experience_breakdown.data` has one entry per team with a `TotalXP` for each minute. The shape (`ReplayExperience`) is counted from the fourth minute, once both teams have soaked: before that a lead is one wave of minions. A deficit is a share of the two teams' mean experience at that minute.
+- `winner` is the winning team, 0 or 1.
+
+**Failures.** A candidate whose detail fails or times out is not scored. With none scored, the role takes the lowest id as before. A detail without the experience breakdown is scored on its players and length.
+
+**Cost.** At about 60 downloads a day, 20 candidates each is about 1,200 `/replay/{id}` calls a day, under 1% of its weekly allowance. The list calls don't change.
+
+**Tuning.** `heroesreplay calculators interest --directory <corpus> --recursive` scores local replays with the same scorer, the hero level from the replay's mastery tier and the experience from its periodic breakdown, and reports both scores and how often each signal fires.
 
 ### Hero statistics (YouTube title hooks)
 
