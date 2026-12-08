@@ -367,6 +367,12 @@ public static class CommandReference
             "0 when the replay parsed. 1 for a missing file or a replay that does not parse."
         ),
         new(
+            "youtube views",
+            "`Data\\youtube-library.jsonl` and `Data\\youtube-views.json` under `Location:DataDirectory`, or `--library` and `--views`. The view counts are there once the library pass has read them (`YouTube:LibraryViews`). A missing file counts as empty.",
+            Nothing,
+            Finishes
+        ),
+        new(
             "heroesprofile download",
             "`HeroesProfileApi:ApiKey`.",
             "Downloads Storm League replays into `Data\\Standard` and requested ones into `Data\\Requests`; keeps the hero statistics current while `YouTube:Titles:StatHooks:Enabled`. A Standard replay whose download Heroes Profile refuses with an HTTP status is skipped (replay id and status logged), not counted as an outage. Does not launch the game.",

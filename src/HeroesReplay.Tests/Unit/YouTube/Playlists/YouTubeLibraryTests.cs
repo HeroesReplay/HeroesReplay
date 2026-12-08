@@ -18,6 +18,7 @@ using HeroesReplay.Core.YouTube.Playlists;
 using HeroesReplay.Core.YouTube.Publication;
 using HeroesReplay.Core.YouTube.Quota;
 using HeroesReplay.Core.YouTube.Search;
+using HeroesReplay.Core.YouTube.Views;
 using HeroesReplay.Tests.Unit.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -1152,6 +1153,49 @@ public sealed class YouTubeLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task RunOnce_ReadsTheViewCountOfRecentPublicVideos_OnceADay()
+    {
+        // #608: two public videos inside the window, one too old, one private.
+        AppendViewed("video-1", "public", Noon.AddDays(-2));
+        AppendViewed("video-2", "public", Noon.AddDays(-40));
+        AppendViewed("video-old", "public", Noon.AddDays(-200));
+        AppendViewed("video-private", "private", Noon.AddDays(-1));
+        var client = new FakeClient();
+        client.Views["video-1"] = 120;
+        client.Views["video-2"] = 45;
+        client.Views["video-old"] = 9000;
+        YouTubeLibrary library = Library(client);
+
+        YouTubeLibraryPass first = await library.RunOnceAsync(true, CancellationToken.None);
+        await library.RunOnceAsync(true, CancellationToken.None);
+
+        // One call for both, and none on the second pass: the counts are a minute old.
+        IReadOnlyList<string> asked = Assert.Single(client.ViewCalls);
+        Assert.Equal(new[] { "video-1", "video-2" }, asked.OrderBy(id => id));
+        YouTubeViewStore store = YouTubeViewStore.Load(YouTubeViewStore.PathFor(directory));
+        Assert.Equal(120, store.Videos["video-1"].Views);
+        Assert.Equal(45, store.Videos["video-2"].Views);
+        Assert.Equal(Noon, store.Videos["video-1"].ReadAt);
+        Assert.Equal(2, store.Videos.Count);
+        Assert.True(first.UnitsSpent >= YouTubeQuotaUnits.List);
+    }
+
+    [Fact]
+    public async Task RunOnce_WithViewCountsOff_AsksForNone()
+    {
+        AppendViewed("video-1", "public", Noon.AddDays(-2));
+        var client = new FakeClient();
+        client.Views["video-1"] = 120;
+        AppSettings settings = Settings(false);
+        settings.YouTube.LibraryViews = false;
+
+        await Library(client, settings: settings).RunOnceAsync(true, CancellationToken.None);
+
+        Assert.Empty(client.ViewCalls);
+        Assert.False(File.Exists(YouTubeViewStore.PathFor(directory)));
+    }
+
+    [Fact]
     public async Task RunOnce_DryRunWritesThePlanAndCallsNothing()
     {
         AppendRecord("video-42", "Sky Temple", "2.57.0.98304");
@@ -1263,6 +1307,24 @@ public sealed class YouTubeLibraryTests : IDisposable
         JsonSerializer.Deserialize(
             File.ReadAllText(Path.Combine(directory, YouTubeLibrary.CacheFileName)),
             YouTubeJsonContext.Default.YouTubePlaylistCache
+        );
+
+    /// <summary>A resolved record line with its privacy and upload time, for the view count step.</summary>
+    private void AppendViewed(string videoId, string privacy, DateTimeOffset uploadedAt) =>
+        YouTubeLibraryRecord.Append(
+            YouTubeLibraryRecord.PathFor(directory),
+            new YouTubeLibraryVideo
+            {
+                VideoId = videoId,
+                ReplayId = 65550001,
+                Kind = YouTubeLibraryRecord.Full,
+                Map = "Cursed Hollow",
+                Mode = "Storm League",
+                Rank = "Platinum",
+                GameVersion = "2.57.0.98304",
+                PrivacyStatus = privacy,
+                UploadedAt = uploadedAt,
+            }
         );
 
     // A focus-hero video, so it goes into four playlists: map, mode, rank, and Hero gameplay.
@@ -1412,6 +1474,21 @@ public sealed class YouTubeLibraryTests : IDisposable
             IReadOnlyDictionary<string, YouTubeVideoStatus> found = videoIds
                 .Where(Privacy.ContainsKey)
                 .ToDictionary(id => id, id => new YouTubeVideoStatus(Privacy[id], "processed"));
+            return Task.FromResult(found);
+        }
+
+        public Dictionary<string, long> Views { get; } = new();
+        public List<IReadOnlyList<string>> ViewCalls { get; } = new();
+
+        public Task<IReadOnlyDictionary<string, long>> ViewsAsync(
+            IReadOnlyList<string> videoIds,
+            CancellationToken cancellationToken
+        )
+        {
+            ViewCalls.Add(videoIds);
+            IReadOnlyDictionary<string, long> found = videoIds
+                .Where(Views.ContainsKey)
+                .ToDictionary(id => id, id => Views[id]);
             return Task.FromResult(found);
         }
 

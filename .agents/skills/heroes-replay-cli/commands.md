@@ -416,6 +416,15 @@ Print the title, description lines and tags a .StormReplay would get as a match 
 - **Changes:** Prints the title, description lines and tags the replay would get, with highlights on unless `--configured`, and with `--insights` the `insights.json` spectate would write. Offline and read-only: no YouTube, Heroes Profile, game or OBS.
 - **Exit:** 0 when the replay parsed. 1 for a missing file or a replay that does not parse.
 
+## `youtube views`
+
+Report how the channel's public videos were watched, by kind of video (match spectate, hero gameplay, clips), then each kind by upload week, and hero gameplay by hero. Reads Data\youtube-library.jsonl and the view counts the library pass keeps in Data\youtube-views.json (YouTube:LibraryViews). Read-only: it does not call YouTube.
+
+- **Options:** `--weeks`, `--hero-videos`, `--library`, `--views`
+- **Before:** `Data\youtube-library.jsonl` and `Data\youtube-views.json` under `Location:DataDirectory`, or `--library` and `--views`. The view counts are there once the library pass has read them (`YouTube:LibraryViews`). A missing file counts as empty.
+- **Changes:** Nothing. Read only.
+- **Exit:** 0 when it finishes. 1 on a parse error or an unexpected error.
+
 ## `heroesprofile download`
 
 List and download Storm League replays into Data\Standard. Does not launch the game.
