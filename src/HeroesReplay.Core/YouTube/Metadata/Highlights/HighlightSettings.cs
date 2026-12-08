@@ -23,10 +23,13 @@ public class HighlightSettings
         nameof(HighlightKind.CoreRace),
         nameof(HighlightKind.Comeback),
         nameof(HighlightKind.JuicePirates),
+        nameof(HighlightKind.LongGame),
+        nameof(HighlightKind.KillFest),
         nameof(HighlightKind.Award),
         nameof(HighlightKind.DeathlessCarry),
         nameof(HighlightKind.KillLeader),
         nameof(HighlightKind.ObjectiveStandout),
+        nameof(HighlightKind.SoloLaneDuel),
         nameof(HighlightKind.SoloLane),
         nameof(HighlightKind.Mvp),
         nameof(HighlightKind.MostFollowed),
@@ -81,6 +84,18 @@ public class HighlightSettings
     /// Storm League games two by one hero happened in 2 games, three in none.
     /// </summary>
     public int TripleKillMinBursts { get; set; } = 2;
+
+    /// <summary>
+    /// A <see cref="HighlightKind.SoloLaneDuel"/> needs the camera on one pair of duelists for at
+    /// least this many seconds (#606).
+    /// </summary>
+    public int DuelMinSeconds { get; set; } = 90;
+
+    /// <summary>A <see cref="HighlightKind.KillFest"/> needs at least this many hero kills in the match (#606).</summary>
+    public int KillFestMinKills { get; set; } = 48;
+
+    /// <summary>A <see cref="HighlightKind.LongGame"/> needs at least this many minutes on the match clock (#606).</summary>
+    public int LongGameMinutes { get; set; } = 25;
 
     public IReadOnlyList<HighlightKind> Kinds()
     {

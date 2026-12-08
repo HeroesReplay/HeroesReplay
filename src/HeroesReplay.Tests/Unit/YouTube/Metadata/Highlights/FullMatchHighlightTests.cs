@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Heroes.ReplayParser;
 using HeroesReplay.Core.Analysis.Insights;
+using HeroesReplay.Core.Analysis.Insights.Focused;
 using HeroesReplay.Core.HeroesProfile;
 using HeroesReplay.Core.Replays;
 using HeroesReplay.Core.YouTube;
@@ -100,6 +101,28 @@ public class FullMatchHighlightTests
         Assert.Contains(unseen.DescriptionLines, line =>
             line.StartsWith("Highlights: Li-Ming pentakill", StringComparison.Ordinal)
         );
+    }
+
+    [Fact]
+    public void ADuelTheCameraShowed_IsAHook_AndGivesUpTheThirdHeroBeforeItsOwnWords()
+    {
+        MatchInsights insights = HighlightFixtures.Insights();
+        insights.Focus = insights.Focus with
+        {
+            Duels = new[] { new FocusDuel(2, "Muradin", 6, "Thrall", 120) },
+        };
+
+        FullMatchMetadata metadata = Build(insights, enabled: true);
+
+        Assert.Equal(
+            "Match spectate - Valla & Muradin - Muradin vs Thrall duel - Garden of Terror - Master - 65581797",
+            metadata.Title
+        );
+        Assert.Contains(metadata.DescriptionLines, line =>
+            line.StartsWith("Highlights: ", StringComparison.Ordinal)
+            && line.Contains("Muradin vs Thrall solo lane duel", StringComparison.Ordinal)
+        );
+        Assert.Contains("Solo lane duel", metadata.Tags);
     }
 
     [Fact]

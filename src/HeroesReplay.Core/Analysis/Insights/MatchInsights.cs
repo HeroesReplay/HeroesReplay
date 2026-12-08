@@ -24,7 +24,7 @@ namespace HeroesReplay.Core.Analysis.Insights;
 /// </summary>
 public sealed record MatchInsights
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public int Version { get; set; } = CurrentVersion;
 
