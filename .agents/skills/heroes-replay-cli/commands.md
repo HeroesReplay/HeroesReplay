@@ -70,7 +70,7 @@ Read every .StormReplay in a folder, one file at a time, with units, events and 
 
 ## `calculators interest`
 
-Read every .StormReplay in a folder, one file at a time, with events and statistics, and score each from its score screen the way the download role scores Heroes Profile candidates before a download (HeroesProfileApi:Interest): deathless carry, kill leader, long takedown streak, time on fire, multi-kills, game length and league. Then how often each signal fires and how the totals spread. A replay is counted once by its id. Reads the heroes-data2 catalog under Location:DataDirectory. Read-only.
+Read every .StormReplay in a folder, one file at a time, with events and statistics, and score each from its score screen the way the download role scores Heroes Profile candidates before a download (HeroesProfileApi:Interest): in two scores (#605). The gameplay score is about the best player: deathless carry, kill leader, long takedown streak, time on fire, multi-kills, and an expert (a high hero level who played well). The match score is about the game: lead changes on experience, how far the winner was behind, a close or one-sided finish, and game length. The league counts in both. Then how often each signal fires and how the totals spread. A replay is counted once by its id. Reads the heroes-data2 catalog under Location:DataDirectory. Read-only.
 
 - **Options:** `--directory` (`-d`, required), `--recursive`, `--output` (`-o`)
 - **Before:** A folder of replays (`--directory`, `--recursive` for subfolders) and the heroes-data2 catalog under `Location:DataDirectory`. The points and thresholds are `HeroesProfileApi:Interest`.
@@ -409,12 +409,21 @@ Run the YouTube library pass now: list the channel's uploads, record videos miss
 
 ## `youtube preview`
 
-Print the full match title, description lines and tags a .StormReplay would get, with its match insights: the solo laners, standouts, MVP, camps, core race, comeback, each player's closest guide build, and the hero the focus timeline follows most. Highlights (YouTube:Titles:Highlights) are on for the preview unless --configured. Mode and rank come from a cache-style file name (<id>_<mode>_<rank>_<map>_...). Offline and read-only: no YouTube, Heroes Profile, game or OBS.
+Print the title, description lines and tags a .StormReplay would get as a match spectate video (or with --focus as a hero gameplay video), with its match insights: the solo laners, standouts, MVP, camps, core race, comeback, each player's closest guide build, and the hero the focus timeline follows most. Highlights (YouTube:Titles:Highlights) are on for the preview unless --configured. Mode and rank come from a cache-style file name (<id>_<mode>_<rank>_<map>_...). Offline and read-only: no YouTube, Heroes Profile, game or OBS.
 
 - **Options:** `--replay` (required), `--configured`, `--insights`, `--focus`
 - **Before:** A `.StormReplay` (`--replay`), ideally with a cache-style name (`<id>_<mode>_<rank>_<map>_...`) for the mode and rank, and the heroes-data2 catalog under `Location:DataDirectory`.
 - **Changes:** Prints the title, description lines and tags the replay would get, with highlights on unless `--configured`, and with `--insights` the `insights.json` spectate would write. Offline and read-only: no YouTube, Heroes Profile, game or OBS.
 - **Exit:** 0 when the replay parsed. 1 for a missing file or a replay that does not parse.
+
+## `youtube views`
+
+Report how the channel's public videos were watched, by kind of video (match spectate, hero gameplay, clips), then each kind by upload week, and hero gameplay by hero. Reads Data\youtube-library.jsonl and the view counts the library pass keeps in Data\youtube-views.json (YouTube:LibraryViews). Read-only: it does not call YouTube.
+
+- **Options:** `--weeks`, `--hero-videos`, `--library`, `--views`
+- **Before:** `Data\youtube-library.jsonl` and `Data\youtube-views.json` under `Location:DataDirectory`, or `--library` and `--views`. The view counts are there once the library pass has read them (`YouTube:LibraryViews`). A missing file counts as empty.
+- **Changes:** Nothing. Read only.
+- **Exit:** 0 when it finishes. 1 on a parse error or an unexpected error.
 
 ## `heroesprofile download`
 

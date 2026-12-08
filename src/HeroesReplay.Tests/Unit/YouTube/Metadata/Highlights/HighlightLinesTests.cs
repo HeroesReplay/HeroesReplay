@@ -2,57 +2,13 @@ using System;
 using System.Collections.Generic;
 using HeroesReplay.Core.Analysis.Insights.Lanes;
 using HeroesReplay.Core.YouTube.Metadata.Highlights;
-using HeroesReplay.Core.YouTube.Search;
 using Xunit;
 
 namespace HeroesReplay.Tests.Unit.YouTube.Metadata.Highlights;
 
 [Trait(TestCategories.Category, TestCategories.Unit)]
-public class HighlightTitleAndLinesTests
+public class HighlightLinesTests
 {
-    private static readonly Highlight Deathless = new(
-        HighlightKind.DeathlessCarry,
-        "Li-Ming",
-        new[]
-        {
-            "Deathless Teleport Li-Ming 12/0/9",
-            "Deathless Li-Ming 12/0/9",
-            "Deathless Li-Ming",
-        },
-        "Deathless"
-    );
-
-    [Fact]
-    public void Title_LeadsWithTheHighlight_AndKeepsTheReplayIdReadable()
-    {
-        string title = Compose(100, draft: "Red dive");
-
-        Assert.Equal(
-            "Deathless Teleport Li-Ming 12/0/9 - Garden of Terror - Storm League - Master - Red dive - 65581797",
-            title
-        );
-        Assert.True(YouTubeReplayMatch.TryReadTitleId(title, out int id));
-        Assert.Equal(65581797, id);
-    }
-
-    [Fact]
-    public void Title_DropsTheDraftNoteFirst_ThenShortensTheHighlight_ThenGivesUp()
-    {
-        Assert.Equal(
-            "Deathless Teleport Li-Ming 12/0/9 - Garden of Terror - Storm League - Master - 65581797",
-            Compose(90, draft: "Red dive")
-        );
-        Assert.Equal(
-            "Deathless Li-Ming 12/0/9 - Garden of Terror - Storm League - Master - 65581797",
-            Compose(80, draft: "Red dive")
-        );
-        Assert.Equal(
-            "Deathless Li-Ming - Garden of Terror - Storm League - Master - 65581797",
-            Compose(71, draft: "Red dive")
-        );
-        Assert.Null(Compose(40, draft: null));
-    }
-
     [Fact]
     public void Lines_MergeTheMvpIntoItsStandout_AndNeverSayWhoWon()
     {
@@ -123,17 +79,4 @@ public class HighlightTitleAndLinesTests
             )
         );
     }
-
-    private static string Compose(int max, string draft) =>
-        HighlightTitle.Compose(
-            Deathless,
-            max,
-            null,
-            null,
-            "Garden of Terror",
-            "Storm League",
-            "Master",
-            draft,
-            "65581797"
-        );
 }

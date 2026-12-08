@@ -208,12 +208,46 @@ public sealed class FocusCardBuilder
             AttributeId = hero?.AttributeId,
             UnitId = hero?.UnitId,
             Role = hero?.Role,
+            HeroLevel = ai ? 0 : Math.Max(0, player.CharacterLevel),
+            MasteryTier = ai ? 0 : MasteryTier(player, hero),
             Stats = ScoreStats.Read(player.ScoreResult),
             Awards = ScoreStats.Awards(player.ScoreResult),
             Build = ai || hero == null ? null : BuildOf(hero, player, aram),
             AllyComp = comps.TryGetValue(player.Team, out List<string> ally) ? ally : new(),
             EnemyComp = comps.TryGetValue(1 - player.Team, out List<string> enemy) ? enemy : new(),
         };
+    }
+
+    /// <summary>
+    /// The replay's mastery tier for the hero the player is on (1 at hero level 15, up to 5 at
+    /// level 100), or 0: the replay lists a tier only for the player's heroes at level 15 or more.
+    /// </summary>
+    internal static int MasteryTier(Player player, Hero hero)
+    {
+        foreach (HeroMasteryTier tier in player.HeroMasteryTiers ?? new List<HeroMasteryTier>())
+        {
+            if (
+                tier != null
+                && !string.IsNullOrWhiteSpace(tier.HeroAttributeId)
+                && (
+                    string.Equals(
+                        tier.HeroAttributeId,
+                        player.HeroAttributeId,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        tier.HeroAttributeId,
+                        hero?.AttributeId,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            )
+            {
+                return Math.Clamp(tier.TierLevel, 0, 5);
+            }
+        }
+
+        return 0;
     }
 
     private FocusCardBuild BuildOf(Hero hero, Player player, bool aram)

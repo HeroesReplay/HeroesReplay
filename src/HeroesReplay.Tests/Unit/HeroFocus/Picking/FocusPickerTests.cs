@@ -53,6 +53,19 @@ public sealed class FocusPickerTests : IDisposable
     }
 
     [Fact]
+    public void ByDefault_EveryOtherStandardReplayIsAFocus()
+    {
+        FocusPicker picker = Picker(new HeroFocusSettings { Enabled = true });
+        Write(Card(101, Star("Li-Ming", "Wiza", "Ranged Assassin", "Star", 1234)));
+        int[] waiting = { 101 };
+
+        Assert.Equal(2, new HeroFocusSettings().Every);
+        Assert.False(picker.Plan(waiting, requestWaiting: false).Due);
+        picker.Played(1, null, requested: false);
+        Assert.True(picker.Plan(waiting, requestWaiting: false).Due);
+    }
+
+    [Fact]
     public void ADuePlan_RanksOnlyWaitingAndRecentReplays_BestFirst()
     {
         FocusPicker picker = Due(Picker());
@@ -211,13 +224,34 @@ public sealed class FocusPickerTests : IDisposable
 
         FocusPlan fresh = picker.Plan(new[] { 102 }, false);
         FocusPicker strict = Picker(
-            new HeroFocusSettings { Enabled = true, ReserveNoveltyAt = 1.1 }
+            new HeroFocusSettings
+            {
+                Enabled = true,
+                ReserveNoveltyAt = 1.1,
+                ReserveQualityAt = 1.1,
+            }
         );
 
         Assert.False(fresh.Due);
         Assert.Equal(102, fresh.Reserved);
         Assert.Empty(fresh.Order);
         Assert.Null(strict.Plan(new[] { 102 }, false).Reserved);
+    }
+
+    [Fact]
+    public void WhileNoFocusIsDue_AnOutstandingPlayerIsReserved_WhateverTheNovelty()
+    {
+        FocusPicker picker = Picker(
+            new HeroFocusSettings
+            {
+                Enabled = true,
+                ReserveNoveltyAt = 1.1,
+                ReserveQualityAt = 0.6,
+            }
+        );
+        Write(Card(102, Star("Li-Ming", "Wiza", "Ranged Assassin", "Star", 1234)));
+
+        Assert.Equal(102, picker.Plan(new[] { 102 }, false).Reserved);
     }
 
     [Fact]
@@ -283,7 +317,8 @@ public sealed class FocusPickerTests : IDisposable
 
     private FocusPicker Picker(HeroFocusSettings settings = null) =>
         new(
-            settings ?? new HeroFocusSettings { Enabled = true },
+            // One focus in three, so the cadence tests count two ordinary replays; the default is one in two.
+            settings ?? new HeroFocusSettings { Enabled = true, Every = 3 },
             root,
             TimeSpan.FromDays(7),
             Signatures,

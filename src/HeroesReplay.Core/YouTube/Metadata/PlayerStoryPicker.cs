@@ -77,6 +77,21 @@ public static class PlayerStoryPicker
         return picked == null || int.TryParse(picked.Title.Trim(), out _) ? null : picked;
     }
 
+    /// <summary>
+    /// The hero is most of the player's recent Storm League games: <c>OneTrickMinShare</c> of at
+    /// least <c>OneTrickMinGames</c>. A hero gameplay title may say so too (#607).
+    /// </summary>
+    public static bool IsOneTrick(PlayerStoryFacts player, PlayerStorySettings settings) =>
+        settings?.OneTricks == true
+        && player?.History?.IsKnown == true
+        && player.History.Games >= Math.Max(1, settings.OneTrickMinGames)
+        && player.History.HeroShare >= settings.OneTrickMinShare;
+
+    /// <summary>The player has <c>MainMinCareerGames</c> Storm League games on the hero or more.</summary>
+    public static bool IsMain(PlayerStoryFacts player, PlayerStorySettings settings) =>
+        settings?.OneTricks == true
+        && (player?.CareerGames ?? 0) >= Math.Max(1, settings.MainMinCareerGames);
+
     private static IEnumerable<(PlayerStory, double)> Candidates(
         PlayerStoryFacts player,
         PlayerStorySettings settings,
@@ -125,11 +140,9 @@ public static class PlayerStoryPicker
         }
 
         int career = player.CareerGames ?? 0;
-        bool shareTrick =
-            history.Games >= Math.Max(1, settings.OneTrickMinGames)
-            && history.HeroShare >= settings.OneTrickMinShare;
-        bool careerTrick = career >= Math.Max(1, settings.MainMinCareerGames);
-        if (settings.OneTricks && (shareTrick || careerTrick))
+        bool shareTrick = IsOneTrick(player, settings);
+        bool careerTrick = IsMain(player, settings);
+        if (shareTrick || careerTrick)
         {
             string title = careerTrick
                 ? Rotate(

@@ -12,7 +12,7 @@ namespace HeroesReplay.Core.HeroFocus.Cards;
 public sealed class FocusCard
 {
     /// <summary>Raised when the card gains or changes a fact; an older card is built again.</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -105,6 +105,20 @@ public sealed class FocusCardPlayer
 
     /// <summary>The catalog role: Tank, Bruiser, Melee Assassin, Ranged Assassin, Healer or Support.</summary>
     public string Role { get; set; }
+
+    /// <summary>
+    /// The player's level on this hero as the replay records it, 1 to 20; the replay stops
+    /// counting at 20 (#603). 0 when unknown.
+    /// </summary>
+    public int HeroLevel { get; set; }
+
+    /// <summary>
+    /// The player's mastery tier on this hero, from the replay: 1 is hero level 15, 2 is 25, 3 is
+    /// 50, 4 is 75 and 5 is 100 or more (Heroes Profile's <c>hero_level</c> buckets). 0 below
+    /// level 15 or when unknown. It is how much the player has played the hero, read from the
+    /// game, not estimated.
+    /// </summary>
+    public int MasteryTier { get; set; }
 
     /// <summary>The score screen by <see cref="ScoreStats"/> name.</summary>
     public Dictionary<string, double> Stats { get; set; } = new();

@@ -4,6 +4,7 @@ using Heroes.ReplayParser;
 using HeroesReplay.Core.Analysis.Insights;
 using HeroesReplay.Core.HeroesData;
 using HeroesReplay.Core.HeroesProfile;
+using HeroesReplay.Core.HeroFocus.Cards;
 using HeroesReplay.Core.MediaPolicy;
 using HeroesReplay.Core.Replays;
 using HeroesReplay.Core.Requests;
@@ -56,6 +57,7 @@ public static class YouTubeEntryBuilder
             HeroFocus = facts.HeroFocus,
             HeroFocusKda = facts.HeroFocus == null ? null : Kda(loaded),
             HeroFocusPlayer = facts.HeroFocus == null ? null : loaded?.FocusPick?.Player,
+            HeroFocusMasteryTier = MasteryTier(loaded),
             IsCompleteRecording = isCompleteRecording,
             HeroStats = heroStats,
             Insights = insights,
@@ -76,11 +78,27 @@ public static class YouTubeEntryBuilder
             }
         );
 
-        var lines = new List<string> { "Twitch: https://twitch.tv/saltysadism" };
+        // The line that says which kind of video this is stays first, with a match spectate's
+        // screen time under it: YouTube shows the top of a description under the title. The
+        // Twitch link follows them.
+        var lines = new List<string>();
         if (metadata.DescriptionLines != null)
         {
             lines.AddRange(metadata.DescriptionLines);
         }
+
+        int top =
+            lines.Count > 0 && metadata.ModeLine != null && lines[0] == metadata.ModeLine ? 1 : 0;
+        if (
+            top == 1
+            && lines.Count > 1
+            && lines[1].StartsWith(MatchSpectateTitle.ScreenTimeLabel, StringComparison.Ordinal)
+        )
+        {
+            top = 2;
+        }
+
+        lines.Insert(top, "Twitch: https://twitch.tv/saltysadism");
 
         return new YouTubeEntry
         {
@@ -110,6 +128,19 @@ public static class YouTubeEntryBuilder
             DescriptionLines = lines.ToArray(),
             Tags = metadata.Tags == null ? [] : [.. metadata.Tags],
         };
+    }
+
+    /// <summary>
+    /// The mastery tier the replay records for the player the camera follows (a request's player,
+    /// else the focus pick's) on their hero, or 0.
+    /// </summary>
+    private static int MasteryTier(LoadedReplay loaded)
+    {
+        Player[] players = loaded?.Replay?.Players;
+        int? index = ReplayFocus.PlayerIndex(loaded);
+        return players != null && index is int slot && slot >= 0 && slot < players.Length
+            ? FocusCardBuilder.MasteryTier(players[slot], null)
+            : 0;
     }
 
     /// <summary>The focus player's score screen kills, deaths and assists: <c>12/0/9</c>.</summary>

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using HeroesReplay.Core.HeroFocus.Cards;
 using HeroesReplay.Core.MediaPolicy;
@@ -181,7 +182,68 @@ public sealed class PlayerStoryTests
     }
 
     [Fact]
-    public void Title_TheStoryLeads_AndItsLineAndTheAttributionGoInTheDescription()
+    public void AHeroGameplayVideo_TellsItsOwnPlayersStory_AndNoOneElses()
+    {
+        var input = new FullMatchMetadataInput
+        {
+            ReplayId = 65644212,
+            Map = "Cursed Hollow",
+            GameMode = "Storm League",
+            Rank = "Diamond 2",
+            Roster = new ReplayMediaPlayer[] { Blue("Kerrigan"), Red("Valla") },
+            HeroFocus = new HeroFocusFacts("Kerrigan", "Kerr", "Melee Assassin", null),
+            HeroFocusKda = "9/2/7",
+            HeroFocusMasteryTier = 5,
+            PlayerStories = new[]
+            {
+                Facts(0, "Kerrigan", new PlayerHistory { Games = 40, Streak = 2 }, career: 640),
+                Facts(1, "Valla", new PlayerHistory { Games = 40, Streak = 9 }),
+            },
+        };
+        var options = new FullMatchMetadataOptions
+        {
+            Titles = new YouTubeTitleSettings { PlayerStories = On },
+        };
+
+        // The replay id picks the wording: over many ids both expertise facts are said.
+        var hooks = new HashSet<string>();
+        for (int id = 65644200; id < 65644260; id++)
+        {
+            string title = FullMatchMetadataBuilder
+                .Build(input with { ReplayId = id }, options)
+                .Title;
+            Assert.StartsWith("Hero gameplay - ", title);
+            hooks.Add(title.Split(" - ")[1]);
+        }
+
+        Assert.Contains(hooks, hook => hook.Contains("640", StringComparison.Ordinal));
+        Assert.Contains(hooks, hook => hook.Contains("100+", StringComparison.Ordinal));
+        Assert.All(hooks, hook => Assert.Contains("Kerrigan", hook, StringComparison.Ordinal));
+
+        FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(input, options);
+        Assert.Contains(
+            "Story: The Blue Kerrigan player has played 640 Storm League games on Kerrigan.",
+            metadata.DescriptionLines
+        );
+        Assert.Contains(StatHookPicker.Attribution, metadata.DescriptionLines);
+        Assert.DoesNotContain(metadata.DescriptionLines, line =>
+            line.Contains("Valla player", StringComparison.Ordinal)
+        );
+
+        // Without the history, only the replay's own hero level is said.
+        FullMatchMetadata unread = FullMatchMetadataBuilder.Build(
+            input with
+            {
+                PlayerStories = null,
+            },
+            options
+        );
+        Assert.Null(unread.PlayerStory);
+        Assert.DoesNotContain(StatHookPicker.Attribution, unread.DescriptionLines);
+    }
+
+    [Fact]
+    public void TheStory_StaysOutOfTheTitle_AndItsLineAndTheAttributionGoInTheDescription()
     {
         FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(
             new FullMatchMetadataInput
@@ -203,12 +265,15 @@ public sealed class PlayerStoryTests
             }
         );
 
+        // The camera does not follow the Kerrigan player, so a match spectate title does not lead
+        // with their story (#601).
         Assert.Equal(
-            "Kerrigan rides a 9-game win streak - Cursed Hollow - Storm League - Diamond 2 - 65644212",
+            "Match spectate - Cursed Hollow - Storm League - Diamond 2 - 65644212",
             metadata.Title
         );
         Assert.Equal("Kerrigan rides a 9-game win streak", metadata.PlayerStory);
-        Assert.Equal(StatHookPicker.Attribution, metadata.DescriptionLines[0]);
+        Assert.StartsWith("Match spectate: ", metadata.DescriptionLines[0]);
+        Assert.Equal(StatHookPicker.Attribution, metadata.DescriptionLines[1]);
         Assert.Contains(
             "Story: The Blue Kerrigan player came into this game on 9 Storm League wins in a row.",
             metadata.DescriptionLines
@@ -234,7 +299,10 @@ public sealed class PlayerStoryTests
             new FullMatchMetadataOptions { Titles = new YouTubeTitleSettings() }
         );
 
-        Assert.Equal("Cursed Hollow - Storm League - Diamond 2 - 65644212", metadata.Title);
+        Assert.Equal(
+            "Match spectate - Cursed Hollow - Storm League - Diamond 2 - 65644212",
+            metadata.Title
+        );
         Assert.Null(metadata.PlayerStory);
         Assert.DoesNotContain(StatHookPicker.Attribution, metadata.DescriptionLines);
     }

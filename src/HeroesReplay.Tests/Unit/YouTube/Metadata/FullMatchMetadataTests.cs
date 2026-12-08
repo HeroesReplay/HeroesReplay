@@ -52,7 +52,10 @@ public class FullMatchMetadataTests
 
         Assert.NotEqual(ordinary.Title, requested.Title);
         Assert.NotEqual(ordinary.Description, requested.Description);
-        Assert.Equal("Dragon Shire - Storm League - Diamond 3 - 111", ordinary.Title);
+        Assert.Equal(
+            "Match spectate - Dragon Shire - Storm League - Diamond 3 - 111",
+            ordinary.Title
+        );
         Assert.DoesNotContain("Li-Ming", ordinary.Title, StringComparison.Ordinal);
         Assert.DoesNotContain("MMR", ordinary.Title, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Pentakill", ordinary.Title, StringComparison.OrdinalIgnoreCase);
@@ -64,9 +67,9 @@ public class FullMatchMetadataTests
             StringComparison.OrdinalIgnoreCase
         );
         Assert.DoesNotContain("ViewerZZ", ordinary.Description);
-        Assert.DoesNotContain("Full match.", ordinary.Description);
+        Assert.DoesNotContain("Complete match recording.", ordinary.Description);
         Assert.Equal(
-            "Greymane focus - Alterac Pass - Storm League - Master - 222",
+            "Hero gameplay - Greymane - Alterac Pass - Storm League - Master - 222",
             requested.Title
         );
         Assert.DoesNotContain("Pentakill", requested.Title, StringComparison.OrdinalIgnoreCase);
@@ -76,7 +79,7 @@ public class FullMatchMetadataTests
         Assert.Contains("2026-09-02 21:15", requested.Description);
         Assert.Contains("Greymane pentakill", requested.Description);
         Assert.Contains("Requested by: ViewerZZ", requested.Description);
-        Assert.Contains("Full match.", requested.Description);
+        Assert.Contains("Complete match recording.", requested.Description);
         Assert.DoesNotContain("MMR", requested.Description, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -91,7 +94,7 @@ public class FullMatchMetadataTests
         Assert.Equal(first.Description, second.Description);
         Assert.Equal(first.Tags, second.Tags);
         Assert.Equal(FullMatchMetadataBuilder.TemplateVersion, first.TemplateVersion);
-        Assert.Equal("12", first.TemplateVersion);
+        Assert.Equal("13", first.TemplateVersion);
     }
 
     [Fact]
@@ -138,7 +141,7 @@ public class FullMatchMetadataTests
             null
         );
 
-        Assert.Equal("42", metadata.Title);
+        Assert.Equal("Match spectate - 42", metadata.Title);
         Assert.Contains("Replay ID: 42", metadata.Description);
         Assert.Contains("replayID=42", metadata.HeroesProfileUrl);
         Assert.DoesNotContain("Rank:", metadata.Description);
@@ -199,7 +202,7 @@ public class FullMatchMetadataTests
         Assert.False(empty.ClaimsFullMatch);
         Assert.False(missing.ClaimsPentakill);
         Assert.False(missing.ClaimsTeamWipe);
-        Assert.Equal("12", missing.TemplateVersion);
+        Assert.Equal("13", missing.TemplateVersion);
         Assert.Null(missing.ReplayId);
         Assert.Null(missing.HeroesProfileUrl);
     }
@@ -218,8 +221,11 @@ public class FullMatchMetadataTests
         Assert.DoesNotContain("full match", hidden.Description, StringComparison.OrdinalIgnoreCase);
         Assert.True(shown.ClaimsFullMatch);
         Assert.DoesNotContain("full match", shown.Title, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("Dragon Shire - Storm League - Diamond 3 - 65389750", shown.Title);
-        Assert.Contains("Full match.", shown.DescriptionLines);
+        Assert.Equal(
+            "Match spectate - Dragon Shire - Storm League - Diamond 3 - 65389750",
+            shown.Title
+        );
+        Assert.Contains("Complete match recording.", shown.DescriptionLines);
     }
 
     [Fact]
@@ -240,10 +246,16 @@ public class FullMatchMetadataTests
             new FullMatchMetadataOptions { IncludeRequestAttribution = false }
         );
 
-        Assert.Equal("Dragon Shire - Storm League - Diamond 3 - 65389750", shown.Title);
+        Assert.Equal(
+            "Match spectate - Dragon Shire - Storm League - Diamond 3 - 65389750",
+            shown.Title
+        );
         Assert.DoesNotContain("Li-Ming", shown.Title, StringComparison.Ordinal);
         Assert.Contains("Requested by: ViewerZZ", shown.Description);
-        Assert.Equal("Dragon Shire - Storm League - Diamond 3 - 65389750", hidden.Title);
+        Assert.Equal(
+            "Match spectate - Dragon Shire - Storm League - Diamond 3 - 65389750",
+            hidden.Title
+        );
         Assert.DoesNotContain("Requested", hidden.Title);
         Assert.DoesNotContain("ViewerZZ", hidden.Description);
     }
@@ -317,7 +329,10 @@ public class FullMatchMetadataTests
         Assert.DoesNotContain("Pentakill", metadata.Title, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("team wipe", metadata.Title, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Li-Ming", metadata.Title, StringComparison.Ordinal);
-        Assert.Equal("Dragon Shire - Storm League - Diamond 3 - 65389750", metadata.Title);
+        Assert.Equal(
+            "Match spectate - Dragon Shire - Storm League - Diamond 3 - 65389750",
+            metadata.Title
+        );
         Assert.Contains("Featured: Johanna", metadata.DescriptionLines);
         Assert.Contains("Pentakill", metadata.Tags);
         Assert.Contains("Team wipe", metadata.Tags);
@@ -614,7 +629,10 @@ public class FullMatchMetadataTests
             null
         );
 
-        Assert.Equal(new[] { "Dragon Shire", "Heroes of the Storm" }, metadata.Tags);
+        Assert.Equal(
+            new[] { "Dragon Shire", "Heroes of the Storm", "Match spectate" },
+            metadata.Tags
+        );
     }
 
     [Fact]
@@ -713,7 +731,7 @@ public class FullMatchMetadataTests
         );
         Assert.Contains("123456789", metadata.Title);
         Assert.Contains("replayID=123456789", metadata.HeroesProfileUrl);
-        Assert.Contains("Full match.", metadata.Description);
+        Assert.Contains("Complete match recording.", metadata.Description);
         Assert.DoesNotContain("P299", metadata.Description);
         Assert.All(metadata.Tags, tag =>
             Assert.InRange(tag.Length, 1, FullMatchMetadataBuilder.TagMaxCharacters)

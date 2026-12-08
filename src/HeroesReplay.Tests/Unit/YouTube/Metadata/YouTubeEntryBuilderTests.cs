@@ -38,7 +38,10 @@ public class YouTubeEntryBuilderTests
         Assert.Equal("Volskaya Foundry", entry.Map);
         Assert.Equal("Storm League", entry.GameType);
         Assert.Equal("Diamond", entry.Rank);
-        Assert.Equal("Volskaya Foundry - Storm League - Diamond - 65389750", entry.Title);
+        Assert.Equal(
+            "Match spectate - Volskaya Foundry - Storm League - Diamond - 65389750",
+            entry.Title
+        );
         Assert.DoesNotContain("Full match", entry.Title, System.StringComparison.Ordinal);
         Assert.DoesNotContain(
             "player priority",
@@ -195,7 +198,8 @@ public class YouTubeEntryBuilderTests
         int roster = System.Array.FindIndex(entry.DescriptionLines, line =>
             line.StartsWith("Blue:", System.StringComparison.Ordinal)
         );
-        Assert.Equal("Twitch: https://twitch.tv/saltysadism", entry.DescriptionLines[0]);
+        Assert.StartsWith("Match spectate: ", entry.DescriptionLines[0]);
+        Assert.Equal("Twitch: https://twitch.tv/saltysadism", entry.DescriptionLines[1]);
         Assert.True(roster > 0);
         Assert.DoesNotContain(entry.DescriptionLines, line =>
             line.Contains("Hashtags:", System.StringComparison.Ordinal)
@@ -219,7 +223,7 @@ public class YouTubeEntryBuilderTests
         );
 
         Assert.Equal(FullMatchMetadataBuilder.TemplateVersion, entry.TemplateVersion);
-        Assert.Contains("Full match.", entry.DescriptionLines);
+        Assert.Contains("Complete match recording.", entry.DescriptionLines);
         Assert.DoesNotContain(entry.DescriptionLines, line =>
             line.Contains('#', System.StringComparison.Ordinal)
         );
@@ -248,7 +252,7 @@ public class YouTubeEntryBuilderTests
         Assert.Equal("Dragon Shire", entry.Map);
         Assert.Equal("Platinum", entry.Rank);
         Assert.Null(entry.GameType);
-        Assert.Equal("Dragon Shire - Platinum - 65396086", entry.Title);
+        Assert.Equal("Match spectate - Dragon Shire - Platinum - 65396086", entry.Title);
         Assert.Contains(entry.Tags, tag => tag == "Dragon Shire");
         Assert.DoesNotContain(entry.Tags, tag => tag.Contains("용"));
 
@@ -263,7 +267,7 @@ public class YouTubeEntryBuilderTests
             new YouTubeSettings { PrivacyStatus = "public", CategoryId = "20" }
         );
 
-        Assert.Equal("Braxis Holdout - Platinum - 65396084", entry.Title);
+        Assert.Equal("Match spectate - Braxis Holdout - Platinum - 65396084", entry.Title);
     }
 
     [Fact]
@@ -301,7 +305,10 @@ public class YouTubeEntryBuilderTests
 
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
-        Assert.Equal("Illidan focus - Dragon Shire - Storm League - Diamond 3 - 1", entry.Title);
+        Assert.Equal(
+            "Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond 3 - 1",
+            entry.Title
+        );
         Assert.DoesNotContain("Full match", entry.Title, System.StringComparison.Ordinal);
         Assert.DoesNotContain("MMR", entry.Title, System.StringComparison.OrdinalIgnoreCase);
     }
@@ -325,7 +332,10 @@ public class YouTubeEntryBuilderTests
             heroCatalog: DiabloCatalog
         );
 
-        Assert.Equal("Diablo focus - Dragon Shire - Storm League - Diamond 3 - 1", entry.Title);
+        Assert.Equal(
+            "Hero gameplay - Diablo - Dragon Shire - Storm League - Diamond 3 - 1",
+            entry.Title
+        );
         Assert.Contains("Featured: Diablo", entry.DescriptionLines);
         Assert.Equal("Diablo", YouTubeVideoFacts.FocusHero(entry.DescriptionLines));
         Assert.Equal("Diablo", entry.Hero);
@@ -356,7 +366,10 @@ public class YouTubeEntryBuilderTests
         );
         YouTubeEntry without = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
-        Assert.Equal("Dragon Shire - Storm League - Diamond 3 - 1", withCatalog.Title);
+        Assert.Equal(
+            "Match spectate - Dragon Shire - Storm League - Diamond 3 - 1",
+            withCatalog.Title
+        );
         Assert.Equal(without.Title, withCatalog.Title);
         Assert.True(withCatalog.Requested);
         Assert.Null(withCatalog.Hero);
@@ -413,7 +426,10 @@ public class YouTubeEntryBuilderTests
 
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
-        Assert.Equal("Illidan focus - Dragon Shire - Storm League - Diamond 3 - 1", entry.Title);
+        Assert.Equal(
+            "Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond 3 - 1",
+            entry.Title
+        );
         Assert.DoesNotContain("MMR", entry.Title, System.StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(entry.DescriptionLines, line =>
             line.Contains("MMR", System.StringComparison.OrdinalIgnoreCase)

@@ -94,7 +94,10 @@ public class SkinMetadataTests
             "Cow#1111"
         );
 
-        Assert.StartsWith("Mephisto gameplay - Moophisto skin - 12/2/8 - ", metadata.Title);
+        Assert.Equal(
+            "Hero gameplay - Mephisto 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345",
+            metadata.Title
+        );
         Assert.DoesNotContain("Holy Holstein", metadata.Title);
         Assert.EndsWith("66812345", metadata.Title);
         Assert.Contains("Moophisto", metadata.Tags);
@@ -154,26 +157,37 @@ public class SkinMetadataTests
 
     [Theory]
     [InlineData(
-        105,
-        "Lightning Nova Mephisto gameplay - Moophisto skin - Tomb of the Spider Queen - Storm League - 66812345"
+        115,
+        "Hero gameplay - Lightning Nova Mephisto 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345"
+    )]
+    [InlineData(
+        100,
+        "Hero gameplay - Mephisto 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345"
     )]
     [InlineData(
         90,
-        "Lightning Nova Mephisto gameplay - Tomb of the Spider Queen - Storm League - 66812345"
+        "Hero gameplay - Mephisto 12/2/8 - Tomb of the Spider Queen - Diamond 2 - 66812345"
     )]
-    public void FocusTitle_DropsTheScoreThenTheSkinBeforeTheBuild(int max, string expected)
+    public void HeroGameplayTitle_DropsTheModeThenTheBuildBeforeTheSkin(int max, string expected)
     {
-        string title = FocusTitle.Compose(
+        string title = HeroGameplayTitle.Compose(
             max,
-            "Mephisto",
-            "Lightning Nova Mephisto",
-            "12/2/8",
+            new HeroGameplayTitle.Facts
+            {
+                Settings = new HeroGameplayTitleSettings { Hooks = false },
+                Hero = "Mephisto",
+                Label = "Lightning Nova Mephisto",
+                HasScore = true,
+                Kills = 12,
+                Deaths = 2,
+                Assists = 8,
+            },
+            "Moophisto skin",
             "Tomb of the Spider Queen",
             "Storm League",
             "Diamond 2",
             null,
-            "66812345",
-            "Moophisto skin"
+            "66812345"
         );
 
         Assert.Equal(expected, title);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HeroesReplay.Core.HeroFocus;
 using HeroesReplay.Core.MediaPolicy;
 using HeroesReplay.Core.YouTube;
 using HeroesReplay.Core.YouTube.Playlists;
@@ -106,15 +107,20 @@ public class YouTubeQuotaPlanTests
     }
 
     /// <summary>
-    /// The production overlay (#507): 72 public videos a day at 130 units fit the 9,500 the
-    /// library pass may spend, and 95 inserts fit the upload bucket.
+    /// The production overlay (#507, #604): with one video in two a hero gameplay video, and the
+    /// draft playlist off, 72 public videos a day at 125 units fit the 9,500 the library pass
+    /// may spend, and 95 inserts fit the upload bucket.
     /// </summary>
     [Fact]
     public void Warnings_TheReleasedProductionSettingsFit()
     {
-        (YouTubeSettings youtube, ReplayMediaPolicySettings media) = Released();
+        (YouTubeSettings youtube, ReplayMediaPolicySettings media, HeroFocusSettings focus) =
+            Released();
 
-        Assert.Empty(YouTubeQuotaPlan.Warnings(youtube, media));
+        Assert.Empty(YouTubeQuotaPlan.Warnings(youtube, media, focus));
+        Assert.True(focus.Enabled);
+        Assert.Equal(2, focus.Every);
+        Assert.Equal(125, YouTubeQuotaPlan.PlaylistUnitsPerVideo(youtube.Playlists, focus));
         Assert.Equal(95, media.MaxInsertsPerQuotaDay);
         Assert.Equal(9500, youtube.LibraryUnitsPerDay);
     }
@@ -123,10 +129,11 @@ public class YouTubeQuotaPlanTests
     [Fact]
     public void Warnings_TheModePlaylistAtProductionPaceFallsBehind()
     {
-        (YouTubeSettings youtube, ReplayMediaPolicySettings media) = Released();
+        (YouTubeSettings youtube, ReplayMediaPolicySettings media, HeroFocusSettings focus) =
+            Released();
         youtube.Playlists.Mode = true;
 
-        Assert.Contains(YouTubeQuotaPlan.Warnings(youtube, media), w =>
+        Assert.Contains(YouTubeQuotaPlan.Warnings(youtube, media, focus), w =>
             w.Contains("Playlists fall behind", StringComparison.Ordinal)
         );
     }
@@ -145,7 +152,11 @@ public class YouTubeQuotaPlanTests
     }
 
     /// <summary>The settings a release packages: appsettings.json and the prod overlay.</summary>
-    private static (YouTubeSettings YouTube, ReplayMediaPolicySettings Media) Released()
+    private static (
+        YouTubeSettings YouTube,
+        ReplayMediaPolicySettings Media,
+        HeroFocusSettings Focus
+    ) Released()
     {
         IConfigurationRoot configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
@@ -154,7 +165,8 @@ public class YouTubeQuotaPlanTests
             .Build();
         return (
             configuration.GetSection("YouTube").Get<YouTubeSettings>(),
-            configuration.GetSection("ReplayMedia").Get<ReplayMediaPolicySettings>()
+            configuration.GetSection("ReplayMedia").Get<ReplayMediaPolicySettings>(),
+            configuration.GetSection("Focus").Get<HeroFocusSettings>()
         );
     }
 

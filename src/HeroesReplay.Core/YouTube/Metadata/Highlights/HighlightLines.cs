@@ -113,6 +113,20 @@ public static class HighlightLines
             );
         }
 
+        foreach (
+            Highlight counted in new MatchHighlights()
+                .Find(context)
+                .Where(highlight =>
+                    highlight.Kind
+                        is HighlightKind.LongGame
+                            or HighlightKind.KillFest
+                            or HighlightKind.SoloLaneDuel
+                )
+        )
+        {
+            parts.Add(counted.Text);
+        }
+
         return parts.Count == 0
             ? null
             : "Highlights: " + string.Join("; ", parts.Take(MaxHighlights));

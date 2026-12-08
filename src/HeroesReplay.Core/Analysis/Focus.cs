@@ -35,4 +35,16 @@ public class Focus
     /// The lead-in before the death follows this hero (#431).
     /// </summary>
     public Unit Victim { get; set; }
+
+    /// <summary>
+    /// The two heroes of the solo-lane duel this focus shows (#606), or null. It stays with the
+    /// focus while the camera is kept or held on either of them.
+    /// </summary>
+    public (Unit Laner, Unit Enemy)? Duel { get; set; }
+
+    /// <summary>
+    /// The duelists' indexes in the replay's player list, set when the timeline is read out
+    /// (<see cref="ReplayTimeline.ToDictionary"/>); null without a duel.
+    /// </summary>
+    public (int Laner, int Enemy)? DuelPlayers { get; set; }
 }

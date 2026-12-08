@@ -1210,13 +1210,24 @@ public class HeroesProfileProvider : IReplayProvider
             return (pool[0], pool[0].Id);
         }
 
+        // With focus replays on, the downloads take turns (#605): one in Focus:Every is picked for
+        // its best player, a hero gameplay video, the others for the match itself. The spectator
+        // still decides which replay is which from the parsed card; this only fills the queue
+        // with both kinds.
+        string kind = InterestKind();
         (HeroesProfileReplay Replay, ReplayInterestScore Score) best = scored
-            .OrderByDescending(pair => pair.Score.Total)
+            .OrderByDescending(pair =>
+                kind == GameplayPick ? pair.Score.Gameplay
+                : kind == MatchPick ? pair.Score.Match
+                : pair.Score.Total
+            )
+            .ThenByDescending(pair => pair.Score.Total)
             .ThenBy(pair => pair.Replay.Id)
             .First();
         logger.LogInformation(
-            "Replay {ReplayId} is the most interesting of {Scored} scored candidates ({Candidates} listed): {Interest}. Passed over: {Others}.",
+            "Replay {ReplayId} is the best {Kind} of {Scored} scored candidates ({Candidates} listed): {Interest}. Passed over: {Others}.",
             best.Replay.Id,
+            kind ?? "pick",
             scored.Count,
             pool.Count,
             best.Score.ToString(),
@@ -1228,6 +1239,27 @@ public class HeroesProfileProvider : IReplayProvider
             )
         );
         return (best.Replay, pool.Max(replay => replay.Id));
+    }
+
+    internal const string GameplayPick = "hero gameplay pick";
+    internal const string MatchPick = "match spectate pick";
+
+    private int interestPicks;
+
+    /// <summary>
+    /// Which score the next interest pick ranks by: with focus replays on, the gameplay score for
+    /// one download in <c>Focus:Every</c> and the match score for the others; null, the total,
+    /// with them off.
+    /// </summary>
+    private string InterestKind()
+    {
+        if (settings.Focus?.Enabled != true)
+        {
+            return null;
+        }
+
+        int every = Math.Max(1, settings.Focus.Every);
+        return interestPicks++ % every == every - 1 ? GameplayPick : MatchPick;
     }
 
     /// <summary>One candidate's detail, given up after <paramref name="timeout"/> so the download never stalls on it.</summary>

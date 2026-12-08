@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HeroesReplay.Core.Analysis.Insights;
+using HeroesReplay.Core.Analysis.Insights.Awards;
+using HeroesReplay.Core.Analysis.Insights.Focused;
+using HeroesReplay.Core.Analysis.Insights.Objectives;
+using HeroesReplay.Core.Analysis.Insights.Players;
 using HeroesReplay.Core.Clips;
 using HeroesReplay.Core.HeroesData;
 using HeroesReplay.Core.HeroesProfile;
@@ -63,6 +67,13 @@ public sealed record FullMatchMetadataInput
     /// </summary>
     public string HeroFocusPlayer { get; init; }
 
+    /// <summary>
+    /// The gameplay player's mastery tier on their hero, from the replay (#603): 3 is hero level
+    /// 50, 4 is 75, 5 is 100 or more. A hero gameplay title may say the level (#607). 0 when
+    /// lower or unknown.
+    /// </summary>
+    public int HeroFocusMasteryTier { get; init; }
+
     /// <summary>Caller sets this only after completion and media validation. It is not inferred.</summary>
     public bool IsCompleteRecording { get; init; }
     public string Winner { get; init; }
@@ -118,8 +129,14 @@ public sealed class FullMatchMetadata
     /// </summary>
     public string StatHook { get; init; }
 
-    /// <summary>The highlight wording the title leads with (#412), or null.</summary>
+    /// <summary>The title, when it carries a match highlight (#412) as its hook; else null.</summary>
     public string Highlight { get; init; }
+
+    /// <summary>
+    /// The description's first line (#601): <c>Match spectate: …</c> or <c>Hero gameplay: …</c>.
+    /// It is also <see cref="DescriptionLines"/>' first entry.
+    /// </summary>
+    public string ModeLine { get; init; }
 
     /// <summary>
     /// The player story picked from Heroes Profile match history, or null. Its <c>Story:</c> line
@@ -130,7 +147,7 @@ public sealed class FullMatchMetadata
 
 public static class FullMatchMetadataBuilder
 {
-    public const string TemplateVersion = "12";
+    public const string TemplateVersion = "13";
     public const int TitleMaxCharacters = 100;
     public const int DescriptionMaxCharacters = 5000;
     public const int TagMaxCharacters = 30;
@@ -194,108 +211,158 @@ public static class FullMatchMetadataBuilder
             featuredHero = null;
         }
 
-        // The cycle's focus hero leads the title on its own (#433): no feature, hook or highlight.
+        // A hero gameplay video (#601): the cycle's focus pick (#433), else a request that named a
+        // player. Its hero and score lead the title on their own: no feature, hook or highlight.
         HeroFocusFacts heroFocus = input.NamedPlayer ? null : input.HeroFocus;
         string focusHero = Clean(heroFocus?.Hero, 40);
         string focusBuild = Clean(heroFocus?.Build, 60);
         string focusRole = Clean(heroFocus?.Role, 40);
+        string gameplayHero = focusHero ?? (namedLead ? focus : null);
         SkinSettings skinSettings = titles.Skins ?? new SkinSettings();
         ReplayMediaPlayer focusedPlayer =
-            focusHero == null ? null : Focused(input.Roster, input.HeroFocusPlayer, focusHero);
+            gameplayHero == null
+                ? null
+                : Focused(
+                    input.Roster,
+                    focusHero == null ? null : input.HeroFocusPlayer,
+                    gameplayHero
+                );
         string focusSkin = SkinLines.FocusTitle(
             focusedPlayer,
             input.Skins,
             input.GameDateUtc,
             skinSettings
         );
+        HighlightContext highlights =
+            titles.Highlights?.Enabled == true && input.Insights != null
+                ? new HighlightContext(input.Insights, events, titles.Highlights)
+                : null;
+        PlayerLine gameplayLine =
+            gameplayHero == null ? null : GameplayLine(input.Insights, focusedPlayer, gameplayHero);
         string focusLabel =
-            focusHero == null
+            focusHero != null
+                ? (titles.Highlights ?? new HighlightSettings()).BuildLabel(focusBuild, focusHero)
+            : gameplayLine != null ? highlights?.BuildLabel(gameplayLine.PlayerIndex, gameplayHero)
+            : null;
+        // The gameplay player's own history (#607): the one video where a story is about the hero
+        // on screen. It can word the title, and its line goes in the description.
+        PlayerStorySettings stories = titles.PlayerStories;
+        PlayerStoryFacts gameplayStory =
+            gameplayHero == null || stories?.Enabled != true
                 ? null
-                : (titles.Highlights ?? new HighlightSettings()).BuildLabel(focusBuild, focusHero);
-        string focusTitle =
-            focusHero == null
+                : GameplayStory(input.PlayerStories, focusedPlayer, gameplayHero);
+        string gameplayTitle =
+            gameplayHero == null
                 ? null
-                : FocusTitle.Compose(
+                : HeroGameplayTitle.Compose(
                     TitleBudget(options.TitleMarker),
-                    focusHero,
-                    focusLabel,
-                    Clean(input.HeroFocusKda, 20),
+                    GameplayFacts(
+                        gameplayHero,
+                        focusLabel,
+                        focusHero == null ? null : Clean(input.HeroFocusKda, 20),
+                        gameplayLine,
+                        input.Insights,
+                        events,
+                        input.HeroFocusMasteryTier,
+                        PlayerStoryPicker.IsMain(gameplayStory, stories)
+                            ? gameplayStory.CareerGames ?? 0
+                            : 0,
+                        PlayerStoryPicker.IsOneTrick(gameplayStory, stories),
+                        titles
+                    ),
+                    focusSkin,
                     map,
                     mode,
                     rank,
                     draft.Title,
-                    replayText,
-                    focusSkin
+                    replayText
                 );
         if (
-            focusHero != null
+            gameplayHero != null
             && featuredHero != null
-            && HeroDraft.SameName(featuredHero, focusHero)
+            && HeroDraft.SameName(featuredHero, gameplayHero)
         )
         {
             featuredHero = null;
         }
 
-        string feature = FeatureSegment(titles, featuredHero);
         StatHook hook =
-            draft.Title == null && focusTitle == null
-                ? Hook(input, titles, map, mode, namedLead ? focus : null, featuredHero)
+            draft.Title == null && gameplayTitle == null
+                ? Hook(input, titles, map, mode, null, featuredHero)
                 : null;
         string hookTitle = Clean(hook?.Title, 80);
+
+        // A match spectate's story goes in the description only: its title names no one player's
+        // story, and the camera does not follow them. A hero gameplay video's story is its own
+        // player's.
         PlayerStory story =
-            focusTitle == null && titles.PlayerStories?.Enabled == true
+            gameplayStory != null
+                ? PlayerStoryPicker.Pick(
+                    new[] { gameplayStory },
+                    replayId,
+                    Array.Empty<string>(),
+                    stories
+                )
+            : gameplayTitle == null && stories?.Enabled == true
                 ? PlayerStoryPicker.Pick(
                     input.PlayerStories,
                     replayId,
-                    Named(namedLead ? focus : null, featuredHero),
+                    Named(featuredHero),
                     titles.PlayerStories
                 )
-                : null;
+            : null;
         string storyTitle = Clean(story?.Title, 80);
         string storyLine = storyTitle == null ? null : Clean(story.Line, 400);
-        HighlightContext highlights =
-            titles.Highlights?.Enabled == true && input.Insights != null
-                ? new HighlightContext(input.Insights, events, titles.Highlights)
-                : null;
+
+        // A match spectate video (#601) names the heroes the camera followed most. Its hook is
+        // about the match, or a kill feat of a hero the title names.
+        IReadOnlyList<FocusShare> screenTime =
+            highlights == null || gameplayTitle != null
+                ? Array.Empty<FocusShare>()
+                : MatchSpectateTitle.ScreenTime(input.Insights.Focus, titles.MatchSpectate);
+        List<string> shown = screenTime.Select(share => share.Hero.Trim()).ToList();
         Highlight highlight =
-            highlights == null || focusTitle != null
+            highlights == null || gameplayTitle != null
                 ? null
                 : HighlightPicker.Default.Pick(highlights, candidate =>
-                    !namedLead || candidate.Hero == null
+                    MatchHook(candidate, shown)
                 );
-        string highlightTitle = HighlightTitle.Compose(
-            highlight,
-            TitleBudget(options.TitleMarker),
-            Lead(titles, input.NamedPlayer, focus),
-            highlight != null && highlight.IsAbout(featuredHero) ? null : feature,
-            map,
-            mode,
-            rank,
-            draft.Title ?? hookTitle,
-            replayText
-        );
-        if (highlightTitle == null)
+        bool featureNamed =
+            featuredHero != null
+            && (
+                shown.Any(hero => HeroDraft.SameName(hero, featuredHero))
+                || (highlight != null && highlight.IsAbout(featuredHero))
+            );
+        string usedHook = null;
+        string title = gameplayTitle
+            ?? MatchSpectateTitle.Compose(
+                TitleBudget(options.TitleMarker),
+                shown,
+                highlight?.Variants,
+                featureNamed ? null : FeatureSegment(titles, featuredHero),
+                map,
+                mode,
+                rank,
+                draft.Title ?? hookTitle,
+                replayText,
+                out usedHook
+            );
+        if (usedHook == null)
         {
             highlight = null;
         }
 
-        string title = focusTitle
-            ?? highlightTitle
-            ?? TitleFor(
-                TitleBudget(options.TitleMarker),
-                titles,
-                input.NamedPlayer,
-                map,
-                mode,
-                rank,
-                focus,
-                feature,
-                draft.Title ?? hookTitle,
-                replayText,
-                storyTitle
-            );
+        // The tags keep the match's best highlight, as the description lists it, whether or not
+        // the title may carry it.
+        Highlight tagged = highlight
+            ?? (highlights == null ? null : HighlightPicker.Default.Pick(highlights));
 
+        // Nothing known about the replay means nothing is claimed about the video either.
         var lines = new List<string>();
+        string modeLine =
+            title.Length == 0 ? null : ModeLine(gameplayTitle == null ? null : gameplayHero);
+        AddLine(lines, modeLine);
+        AddLine(lines, MatchSpectateTitle.ScreenTimeLine(screenTime));
         if (hookTitle != null || storyLine != null)
         {
             // Heroes Profile's terms: the attribution sits near the top, where YouTube shows it unfolded.
@@ -304,7 +371,7 @@ public static class FullMatchMetadataBuilder
 
         if (input.IsCompleteRecording)
         {
-            lines.Add("Full match.");
+            lines.Add(CompleteRecordingLine);
         }
 
         AddLine(lines, replayText == null ? null : "Replay ID: " + replayText);
@@ -347,9 +414,15 @@ public static class FullMatchMetadataBuilder
             mode,
             rank,
             focus,
-            focusHero == null
+            gameplayTitle == null
                 ? Array.Empty<string>()
-                : new[] { focusHero, FocusTitle.Lead(focusHero, null), focusLabel, focusRole },
+                : new[]
+                {
+                    gameplayHero,
+                    HeroGameplayTitle.Tag(gameplayHero),
+                    focusLabel,
+                    focusRole,
+                },
             SkinLines.Tags(
                 input.Roster,
                 focusedPlayer,
@@ -360,7 +433,10 @@ public static class FullMatchMetadataBuilder
             pentakill,
             teamWipe,
             replayId != null,
-            HighlightTags(draft.Labels, highlights, highlight)
+            modeLine == null ? null
+                : gameplayTitle == null ? MatchSpectateTitle.Mode
+                : HeroGameplayTitle.Mode,
+            HighlightTags(draft.Labels, highlights, tagged).Concat(shown).ToList()
         );
         if (titles.GameName?.FullMatches == true)
         {
@@ -383,7 +459,8 @@ public static class FullMatchMetadataBuilder
             Rank = rank,
             AverageMmr = mmr,
             FocusHero = focus,
-            ClaimsFullMatch = input.IsCompleteRecording && Has(description, "Full match."),
+            ClaimsFullMatch = input.IsCompleteRecording && Has(description, CompleteRecordingLine),
+            ModeLine = modeLine,
             ClaimsPentakill = pentakill && Has(combined, "pentakill"),
             ClaimsTeamWipe = teamWipe && Has(combined, "team wipe"),
             IncludesSpoiler = resultLine != null && Has(description, resultLine),
@@ -455,8 +532,172 @@ public static class FullMatchMetadataBuilder
             ? TitleMaxCharacters
             : TitleMaxCharacters - marker.Trim().Length - 1;
 
-    private static string Lead(YouTubeTitleSettings titles, bool namedPlayer, string hero) =>
-        namedPlayer && titles.NamedPlayerTitles && hero != null ? hero + " focus" : null;
+    /// <summary>
+    /// The description's first line (#601): which of the two kinds of video this is, and what the
+    /// camera does in it.
+    /// </summary>
+    public static string ModeLine(string gameplayHero) =>
+        string.IsNullOrWhiteSpace(gameplayHero)
+            ? MatchSpectateTitle.Mode
+                + ": the camera follows the action across all ten heroes, not one player."
+            : HeroGameplayTitle.Mode
+                + ": the camera follows "
+                + gameplayHero.Trim()
+                + " for the whole match, and shows the rest of the game only while "
+                + gameplayHero.Trim()
+                + " is dead.";
+
+    /// <summary>The line of a recording that ran from the start of the match to its end.</summary>
+    public const string CompleteRecordingLine = "Complete match recording.";
+
+    /// <summary>
+    /// A match spectate title's hook: a highlight about the match, or a pentakill or repeated
+    /// triple kills of a hero the title already names for their screen time. One hero's score,
+    /// award or MVP never leads a video the camera did not give them.
+    /// </summary>
+    private static bool MatchHook(Highlight candidate, IReadOnlyList<string> shown) =>
+        candidate.Hero == null
+        || (
+            candidate.Kind is HighlightKind.Pentakill or HighlightKind.TripleKill
+            && shown.Any(hero => HeroDraft.SameName(hero, candidate.Hero))
+        );
+
+    /// <summary>
+    /// The gameplay hero's score line in the insights: the one on the focused player's team, or the
+    /// only one on that hero.
+    /// </summary>
+    private static PlayerLine GameplayLine(
+        MatchInsights insights,
+        ReplayMediaPlayer player,
+        string hero
+    )
+    {
+        if (insights?.Players?.Lines == null)
+        {
+            return null;
+        }
+
+        List<PlayerLine> lines = insights
+            .Players.Lines.Where(line =>
+                !line.IsAi
+                && HeroDraft.SameName(line.Hero, hero)
+                && (player == null || line.Team == player.Team)
+            )
+            .ToList();
+        return lines.Count == 1 ? lines[0] : null;
+    }
+
+    /// <summary>
+    /// What a hero gameplay title may say: the player's score (the insights' line, else the focus
+    /// pick's <c>12/0/9</c>), and with insights the MVP award, the damage share, pentakills,
+    /// repeated triple kills, a standout award and the objective standout.
+    /// </summary>
+    private static HeroGameplayTitle.Facts GameplayFacts(
+        string hero,
+        string label,
+        string kda,
+        PlayerLine line,
+        MatchInsights insights,
+        IReadOnlyList<TeamKillClip> events,
+        int masteryTier,
+        int careerGames,
+        bool oneTrick,
+        YouTubeTitleSettings titles
+    )
+    {
+        int[] score = line != null ? new[] { line.Kills, line.Deaths, line.Assists } : Score(kda);
+        int bursts =
+            line == null
+                ? 0
+                : insights
+                    .Bursts.Players.Where(player => player.PlayerIndex == line.PlayerIndex)
+                    .Sum(player => player.Bursts.Count);
+        PlayerAward award =
+            line == null
+                ? null
+                : insights.Awards.Awards.FirstOrDefault(candidate =>
+                    candidate.PlayerIndex == line.PlayerIndex
+                );
+        ObjectiveInsights objective = line == null ? null : insights.Objectives;
+        bool leads =
+            objective is { Standout: true, Leader: not null, Label: not null }
+            && objective.Leader.PlayerIndex == line.PlayerIndex;
+        return new HeroGameplayTitle.Facts
+        {
+            Settings = titles.HeroGameplay ?? new HeroGameplayTitleSettings(),
+            Hero = hero,
+            Label = label,
+            HasScore = score != null,
+            Kills = score?[0] ?? 0,
+            Deaths = score?[1] ?? 0,
+            Assists = score?[2] ?? 0,
+            Mvp = line?.Mvp == true,
+            DamageShare = line?.HeroDamageShare ?? 0,
+            Pentakills = events.Count(clip =>
+                clip.Kind == TeamKillClips.PentakillKind && HeroDraft.SameName(clip.Hero, hero)
+            ),
+            TripleKills =
+                bursts >= Math.Max(2, titles.Highlights?.TripleKillMinBursts ?? 2) ? bursts : 0,
+            Feat =
+                award == null ? null
+                : award.Kind == AwardKind.HatTrick ? "a hat trick"
+                : FeatHighlights.Count(award),
+            MasteryTier = masteryTier,
+            CareerGames = careerGames,
+            OneTrick = oneTrick,
+            Objective = leads
+                ? FeatHighlights.Share(objective.Leader.Share) + " of " + objective.Label
+                : null,
+        };
+    }
+
+    /// <summary>
+    /// The gameplay player's history among the replay's: the one on their team and hero, or the
+    /// only one on that hero.
+    /// </summary>
+    private static PlayerStoryFacts GameplayStory(
+        IReadOnlyList<PlayerStoryFacts> players,
+        ReplayMediaPlayer focused,
+        string hero
+    )
+    {
+        List<PlayerStoryFacts> matches = (players ?? Array.Empty<PlayerStoryFacts>())
+            .Where(player =>
+                player?.History?.IsKnown == true
+                && HeroDraft.SameName(player.Hero, hero)
+                && (focused == null || player.Team == focused.Team)
+            )
+            .ToList();
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
+    /// <summary><c>12/0/9</c> as kills, deaths and assists, or null.</summary>
+    private static int[] Score(string kda)
+    {
+        string[] parts = (kda ?? string.Empty).Split('/');
+        var score = new int[3];
+        if (parts.Length != 3)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (
+                !int.TryParse(
+                    parts[i].Trim(),
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out score[i]
+                )
+            )
+            {
+                return null;
+            }
+        }
+
+        return score;
+    }
 
     /// <summary>
     /// The statistics hook for the draft slot when the match has no draft note, or null. The title
@@ -531,69 +772,6 @@ public static class FullMatchMetadataBuilder
                 ? "Ft."
                 : titles.FeaturePrefix.Trim();
         return prefix + " " + hero.Trim();
-    }
-
-    private static string TitleFor(
-        int budget,
-        YouTubeTitleSettings titles,
-        bool namedPlayer,
-        string map,
-        string mode,
-        string rank,
-        string hero,
-        string feature,
-        string draft,
-        string replayId,
-        string story = null
-    )
-    {
-        // A title never names the Twitch viewer. A reward that picked a player leads with that hero.
-        // Otherwise a player story leads (it names a hero, never a player).
-        // The draft note sits just before the replay id, so it is the first part dropped at 100 characters.
-        string lead =
-            namedPlayer && titles.NamedPlayerTitles && hero != null ? hero + " focus" : story;
-        return ComposeTitle(budget, lead, feature, map, mode, rank, draft, replayId);
-    }
-
-    private static string ComposeTitle(int budget, params string[] parts)
-    {
-        var current = new List<string>();
-        if (parts != null)
-        {
-            foreach (string part in parts)
-            {
-                if (!string.IsNullOrWhiteSpace(part))
-                {
-                    current.Add(part.Trim());
-                }
-            }
-        }
-
-        while (current.Count > 1)
-        {
-            string title = string.Join(" - ", current);
-            if (title.Length <= budget)
-            {
-                return title;
-            }
-
-            if (current.Count > 2)
-            {
-                current.RemoveAt(current.Count - 2);
-            }
-            else
-            {
-                current.RemoveAt(0);
-            }
-        }
-
-        if (current.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        string only = current[0];
-        return only.Length <= budget ? only : only.Substring(0, Math.Max(0, budget));
     }
 
     private static string Highlights(IReadOnlyList<TeamKillClip> events)
@@ -754,6 +932,7 @@ public static class FullMatchMetadataBuilder
         bool pentakill,
         bool teamWipe,
         bool replayKnown,
+        string videoMode,
         IReadOnlyList<string> compositions
     )
     {
@@ -785,9 +964,11 @@ public static class FullMatchMetadataBuilder
         if (tags.Count > 0 || replayKnown)
         {
             AddTag(tags, "Heroes of the Storm");
+            AddTag(tags, videoMode);
         }
 
-        // One tag per composition label. They come last, so the 500-character budget drops them first.
+        // One tag per composition label, then the highlight's tags and the heroes a match spectate
+        // title names. They come last, so the 500-character budget drops them first.
         if (compositions != null)
         {
             foreach (string label in compositions)

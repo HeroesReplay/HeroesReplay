@@ -74,6 +74,15 @@ public interface IYouTubePlaylistClient
         CancellationToken cancellationToken
     );
 
+    /// <summary>
+    /// The view count by video id for up to 50 ids (one videos.list call, the <c>statistics</c>
+    /// part, #608). Missing ids, and a video whose count YouTube hides, are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, long>> ViewsAsync(
+        IReadOnlyList<string> videoIds,
+        CancellationToken cancellationToken
+    );
+
     Task<string> CreateAsync(string title, CancellationToken cancellationToken);
 
     Task InsertAsync(string playlistId, string videoId, CancellationToken cancellationToken);

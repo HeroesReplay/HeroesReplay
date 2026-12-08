@@ -13,7 +13,31 @@ public sealed record FocusInsights
     public IReadOnlyList<FocusShare> Players { get; set; } = Array.Empty<FocusShare>();
 
     public FocusShare Top { get; init; }
+
+    /// <summary>
+    /// The solo-lane duels the camera showed (#606), longest first: the seconds the focus timeline
+    /// spent on each pair of duelists.
+    /// </summary>
+    public IReadOnlyList<FocusDuel> Duels { get; set; } = Array.Empty<FocusDuel>();
+
+    /// <summary>
+    /// The in-game clock at the core's death, in seconds (the replay's length when no core died):
+    /// the match's length as the HUD shows it.
+    /// </summary>
+    public int MatchSeconds { get; init; }
 }
 
 /// <summary>One player's followed seconds and their share of the match.</summary>
 public sealed record FocusShare(int PlayerIndex, int Team, string Hero, int Seconds, double Share);
+
+/// <summary>
+/// One solo-lane duel on camera: the two duelists, Blue's first, and the seconds the camera spent
+/// on them as a duel.
+/// </summary>
+public sealed record FocusDuel(
+    int PlayerIndex,
+    string Hero,
+    int OtherPlayerIndex,
+    string OtherHero,
+    int Seconds
+);

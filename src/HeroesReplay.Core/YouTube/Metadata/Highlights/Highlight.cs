@@ -47,6 +47,15 @@ public enum HighlightKind
 
     /// <summary>A game award with a count past its threshold: clutch heals, vengeances, escapes (#512).</summary>
     Award,
+
+    /// <summary>One pair of solo laners the camera showed duelling for a long time (#606).</summary>
+    SoloLaneDuel,
+
+    /// <summary>A match with many hero kills (#606).</summary>
+    KillFest,
+
+    /// <summary>A long match (#606).</summary>
+    LongGame,
 }
 
 /// <summary>

@@ -5,6 +5,7 @@ using HeroesReplay.Core.YouTube.Outbox;
 using HeroesReplay.Core.YouTube.Playlists;
 using HeroesReplay.Core.YouTube.Publication;
 using HeroesReplay.Core.YouTube.Quota;
+using HeroesReplay.Core.YouTube.Views;
 
 namespace HeroesReplay.Core.YouTube;
 
@@ -14,6 +15,7 @@ namespace HeroesReplay.Core.YouTube;
 [JsonSerializable(typeof(UploadAttemptManifest))]
 [JsonSerializable(typeof(UploadAttemptPolicy))]
 [JsonSerializable(typeof(YouTubeLibraryVideo))]
+[JsonSerializable(typeof(YouTubeViewStore))]
 [JsonSerializable(typeof(YouTubePlaylistCache))]
 [JsonSerializable(typeof(YouTubeLibraryDryRun))]
 [JsonSerializable(typeof(YouTubeUploadsIndex))]

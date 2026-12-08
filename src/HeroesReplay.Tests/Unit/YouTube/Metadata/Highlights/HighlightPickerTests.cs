@@ -1,4 +1,5 @@
 using System.Linq;
+using HeroesReplay.Core.Analysis.Insights.Focused;
 using HeroesReplay.Core.Analysis.Insights.Lanes;
 using HeroesReplay.Core.YouTube.Metadata.Highlights;
 using Xunit;
@@ -167,6 +168,60 @@ public class HighlightPickerTests
                 )
             )
         );
+    }
+
+    [Fact]
+    public void CountedHooks_NeedTheirNumbers_AndAreAboutNoOneHero()
+    {
+        static bool Counted(Highlight highlight) =>
+            highlight.Kind
+                is HighlightKind.LongGame
+                    or HighlightKind.KillFest
+                    or HighlightKind.SoloLaneDuel;
+
+        // 27 kills, no match length and no duel on camera: nothing is counted.
+        Assert.DoesNotContain(
+            new MatchHighlights().Find(HighlightFixtures.Context(HighlightFixtures.Insights())),
+            Counted
+        );
+
+        Core.Analysis.Insights.MatchInsights busy = HighlightFixtures.Insights();
+        busy.Focus = busy.Focus with
+        {
+            MatchSeconds = 27 * 60 + 40,
+            Duels = new[]
+            {
+                new FocusDuel(2, "Muradin", 6, "Thrall", 95),
+                new FocusDuel(0, "Li-Ming", 5, "Orphea", 20),
+            },
+        };
+        Highlight[] counted = new MatchHighlights()
+            .Find(
+                HighlightFixtures.Context(
+                    busy,
+                    settings: new HighlightSettings { Enabled = true, KillFestMinKills = 20 }
+                )
+            )
+            .Where(Counted)
+            .ToArray();
+
+        Assert.Equal(
+            new[] { "27-minute match", "27-kill match", "Muradin vs Thrall solo lane duel" },
+            counted.Select(highlight => highlight.Text)
+        );
+        Assert.All(counted, highlight => Assert.Null(highlight.Hero));
+        Assert.Equal(
+            new[] { "Muradin vs Thrall solo lane duel", "Muradin vs Thrall duel" },
+            counted[2].Variants
+        );
+
+        // A duel the camera showed for a minute is not long enough to title.
+        busy.Focus = busy.Focus with
+        {
+            MatchSeconds = 24 * 60 + 59,
+            Duels = new[] { new FocusDuel(2, "Muradin", 6, "Thrall", 89) },
+        };
+        Assert.DoesNotContain(new MatchHighlights().Find(HighlightFixtures.Context(busy)), Counted);
     }
 
     [Fact]

@@ -146,7 +146,8 @@ public sealed class ReplayTimeline
         Player target,
         float points,
         string description,
-        Unit victim = null
+        Unit victim = null,
+        (Unit Laner, Unit Enemy)? duel = null
     )
     {
         int startSecond = start.FloorSeconds();
@@ -156,7 +157,11 @@ public sealed class ReplayTimeline
             return;
         }
 
-        var focus = new Focus(calculator, unit, target, points, description) { Victim = victim };
+        var focus = new Focus(calculator, unit, target, points, description)
+        {
+            Victim = victim,
+            Duel = duel,
+        };
         for (int second = startSecond; second <= endSecond && second < TotalSeconds; second++)
         {
             Offer(second, focus);
@@ -467,6 +472,7 @@ public sealed class ReplayTimeline
                     )
                     {
                         Victim = winner.Victim,
+                        Duel = winner.Duel,
                     };
                     continue;
                 }
@@ -549,6 +555,7 @@ public sealed class ReplayTimeline
                 )
                 {
                     Victim = shot.Victim,
+                    Duel = shot.Duel,
                 };
                 held++;
                 continue;
@@ -665,6 +672,13 @@ public sealed class ReplayTimeline
             )
             {
                 Victim = focus.Victim,
+                Duel = focus.Duel,
+                DuelPlayers = focus.Duel is { } duel
+                    ? (
+                        Array.IndexOf(players, duel.Laner?.PlayerControlledBy),
+                        Array.IndexOf(players, duel.Enemy?.PlayerControlledBy)
+                    )
+                    : null,
             };
         }
 

@@ -174,6 +174,23 @@ public class SoloLaneCalculatorTests
 
         Assert.Equal(Enumerable.Range(0, 25), duels.Keys);
         Assert.All(duels.Values, focus => Assert.Equal(redSolo, focus.Target));
+
+        // Whoever the camera follows, the focus names both duelists, for the duel hook (#606).
+        Assert.All(duels.Values, focus =>
+        {
+            Assert.NotNull(focus.Duel);
+            Player[] pair =
+            {
+                focus.Duel.Value.Laner.PlayerControlledBy,
+                focus.Duel.Value.Enemy.PlayerControlledBy,
+            };
+            Assert.Contains(blueSolo, pair);
+            Assert.Contains(redSolo, pair);
+            Assert.NotNull(focus.DuelPlayers);
+            Assert.True(focus.DuelPlayers.Value.Laner >= 0);
+            Assert.True(focus.DuelPlayers.Value.Enemy >= 0);
+            Assert.NotEqual(focus.DuelPlayers.Value.Laner, focus.DuelPlayers.Value.Enemy);
+        });
     }
 
     [Fact]
