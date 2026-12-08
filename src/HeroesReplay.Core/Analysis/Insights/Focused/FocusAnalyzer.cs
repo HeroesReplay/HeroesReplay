@@ -23,6 +23,7 @@ public sealed class FocusAnalyzer
         }
 
         var seconds = new Dictionary<int, int>();
+        var duelSeconds = new Dictionary<(int, int), int>();
         foreach (KeyValuePair<TimeSpan, Focus> second in timeline)
         {
             if (
@@ -35,6 +36,11 @@ public sealed class FocusAnalyzer
             }
 
             seconds[second.Value.Index] = seconds.GetValueOrDefault(second.Value.Index) + 1;
+            if (second.Value.DuelPlayers is (int laner, int enemy) && laner >= 0 && enemy >= 0)
+            {
+                (int, int) pair = (Math.Min(laner, enemy), Math.Max(laner, enemy));
+                duelSeconds[pair] = duelSeconds.GetValueOrDefault(pair) + 1;
+            }
         }
 
         int total = seconds.Values.Sum();
@@ -57,6 +63,36 @@ public sealed class FocusAnalyzer
         {
             Players = shares,
             Top = shares.FirstOrDefault(share => share.Hero != null),
+            Duels = duelSeconds
+                .Where(pair =>
+                    players.TryGetValue(pair.Key.Item1, out SnapshotPlayer first)
+                    && players.TryGetValue(pair.Key.Item2, out SnapshotPlayer second)
+                    && first.HeroName != null
+                    && second.HeroName != null
+                )
+                .Select(pair =>
+                {
+                    // Blue's duelist first, so the wording is the same whoever the camera followed.
+                    SnapshotPlayer[] ordered = new[]
+                    {
+                        players[pair.Key.Item1],
+                        players[pair.Key.Item2],
+                    }
+                        .OrderBy(player => player.Team)
+                        .ThenBy(player => player.Index)
+                        .ToArray();
+                    return new FocusDuel(
+                        ordered[0].Index,
+                        ordered[0].HeroName,
+                        ordered[1].Index,
+                        ordered[1].HeroName,
+                        pair.Value
+                    );
+                })
+                .OrderByDescending(duel => duel.Seconds)
+                .ThenBy(duel => duel.PlayerIndex)
+                .ToList(),
+            MatchSeconds = (int)snapshot.End.TotalSeconds,
         };
     }
 }

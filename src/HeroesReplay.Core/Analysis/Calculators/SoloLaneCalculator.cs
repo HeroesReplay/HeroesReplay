@@ -130,7 +130,8 @@ public class SoloLaneCalculator : IFocusCalculator
                 hero,
                 hero.PlayerControlledBy,
                 weight,
-                $"{hero.PlayerControlledBy.Character} duels {other.PlayerControlledBy.Character} in a solo lane ({last - start + 1}s)"
+                $"{hero.PlayerControlledBy.Character} duels {other.PlayerControlledBy.Character} in a solo lane ({last - start + 1}s)",
+                duel: (duel.Laner, duel.Enemy)
             );
         }
     }
