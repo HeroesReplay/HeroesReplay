@@ -147,11 +147,27 @@ public sealed class FocusCommandTests : IDisposable
         {
             FocusFixtures.Card(
                 1,
-                FocusFixtures.Player(0, "Valla", "Demo", "Ranged Assassin", awards: new[] { "MVP" })
+                FocusFixtures.Player(
+                    0,
+                    "Valla",
+                    "Demo",
+                    "Ranged Assassin",
+                    name: "Star1",
+                    battleTag: 1100 + 1,
+                    awards: new[] { "MVP" }
+                )
             ),
             FocusFixtures.Card(
                 2,
-                FocusFixtures.Player(0, "Valla", "Demo", "Ranged Assassin", awards: new[] { "MVP" })
+                FocusFixtures.Player(
+                    0,
+                    "Valla",
+                    "Demo",
+                    "Ranged Assassin",
+                    name: "Star2",
+                    battleTag: 1100 + 2,
+                    awards: new[] { "MVP" }
+                )
             ),
             FocusFixtures.Card(
                 3,
@@ -160,6 +176,8 @@ public sealed class FocusCommandTests : IDisposable
                     "Raynor",
                     "Rayn",
                     "Ranged Assassin",
+                    name: "Star3",
+                    battleTag: 1103,
                     awards: new[] { "MVP" }
                 )
             ),
