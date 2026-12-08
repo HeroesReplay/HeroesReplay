@@ -226,6 +226,50 @@ public class HeroesProfileProviderDownloadTests
     }
 
     [Fact]
+    public async Task DownloadNextAsync_WithFocusReplaysOn_TakesAMatchThenABestPlayerInTurn()
+    {
+        // #605: each page has a deathless carry (a hero gameplay video) and a contested game (a
+        // match spectate). With one focus in two, the downloads take the match, then the player.
+        var carry = new ReplayScoreLine(0, "Valla", 12, 0, 9, 21, 21, 3, 240);
+        var contested = new ReplayExperience(20, 4, 0.22, 0.03);
+        string root = NewRoot();
+        var service = new ListedDownloads(newest: 65580010, listPage: minId => minId switch
+            {
+                < 65580003 => Builds((65580001, Current), (65580002, Current), (65580003, Current)),
+                < 65580006 => Builds((65580004, Current), (65580005, Current), (65580006, Current)),
+                _ => ReplayListing.Empty,
+            });
+        var details = new Details(
+            Game(65580001, 20, carry),
+            Game(65580002, 20) with
+            {
+                Experience = contested,
+            },
+            Game(65580003, 20),
+            Game(65580004, 20, carry),
+            Game(65580005, 20) with
+            {
+                Experience = contested,
+            },
+            Game(65580006, 20)
+        );
+
+        try
+        {
+            HeroesProfileProvider provider = Standard(root, service, focus: true, details: details);
+
+            Assert.True(await provider.DownloadNextAsync());
+            Assert.True(await provider.DownloadNextAsync());
+
+            Assert.Equal(new[] { 65580002, 65580004 }, service.Downloaded);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task DownloadNextAsync_WithNoScoreScreen_TakesTheLowestIdAsBefore()
     {
         string root = NewRoot();
