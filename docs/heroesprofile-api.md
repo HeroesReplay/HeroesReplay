@@ -103,7 +103,7 @@ All of these calls, and the player lookups below, go through one `HeroesProfileC
 - Errors carry `error.code`: 403 `player_unavailable` is a private profile, 404 `player_not_found` no such player, 422 `unknown_hero`, `unknown_region` or `unknown_game_type` a bad parameter. Each is kept for `HeroesProfileApi:PlayerStats:UnknownRetryAfter` (1 day). Any other 401 or 403 is the key or plan: lookups stop until a restart, with one warning.
 - Answers are kept under `Data\HeroesProfile\players`, one file per player (region and a hash of the BattleTag): a record for `MaxAge` (7 days). Every call counts toward `WeeklyCallBudget` (15,000) in `calls.json`; past it, a record is unknown and the focus picker treats it so.
 - Heroes Profile's terms require a cache of player data to read the privacy feed at least daily and drop whoever went private. `PlayerPrivacySync` reads it every `PrivacyInterval` (12 h) from the cursor in `privacy.json` (`since`, `after_id`; the first read only sets it, since nothing was cached before) and deletes each private player's file. On 2026-10-16 one day of changes was more than one page, so it follows `has_more` for up to 20 pages of 1,000 a pass.
-- Focus videos never show a player's name or record, so this data needs no attribution line on YouTube.
+- A focus video never shows a player's name. The record on the hero only picks the replay; it is not shown. When player stories are on, a hero gameplay title may say the focused player's games on the hero (`640-game Kerrigan main`, #607), and then the description carries the Heroes Profile attribution line, as for any story.
 
 ### Targeted fetches (focus heroes the pool does not bring)
 

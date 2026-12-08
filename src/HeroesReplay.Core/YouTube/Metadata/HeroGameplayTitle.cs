@@ -142,14 +142,16 @@ public static class HeroGameplayTitle
             return (Array.Empty<Line>(), Array.Empty<Line>());
         }
 
-        int top = eligible.Min(line => line.Tier);
-        List<Line> pool = eligible.Where(line => line.Tier == top).ToList();
+        // A wording about the player's expertise fits beside any fact, so it joins the strongest
+        // tier's wordings (a negative tier) and the replay id picks among them all.
+        int top = eligible.Where(line => line.Tier >= 0).Min(line => line.Tier);
+        List<Line> pool = eligible.Where(line => line.Tier == top || line.Tier < 0).ToList();
         int start = (int)(
             ClipTitle.Hash((replayId ?? string.Empty) + ":" + facts.Hero) % (ulong)pool.Count
         );
         return (
             pool.Skip(start).Concat(pool.Take(start)).ToList(),
-            eligible.Where(line => line.Tier != top).OrderBy(line => line.Tier).ToList()
+            eligible.Where(line => line.Tier > top).OrderBy(line => line.Tier).ToList()
         );
     }
 
@@ -232,6 +234,31 @@ public static class HeroGameplayTitle
         /// <summary>The map objective's standout share: <c>52% of Immortal damage</c>. Null for none.</summary>
         public string Objective { get; init; }
 
+        /// <summary>
+        /// The player's mastery tier on the hero, from the replay (#603): 3 is hero level 50, 4 is
+        /// 75 and 5 is 100 or more. 0 when lower or unknown.
+        /// </summary>
+        public int MasteryTier { get; init; }
+
+        /// <summary>
+        /// The player's Storm League games on the hero, from their Heroes Profile record, when
+        /// there are enough to call them a main (<c>PlayerStories:MainMinCareerGames</c>); else 0.
+        /// </summary>
+        public int CareerGames { get; init; }
+
+        /// <summary>The hero is most of the player's recent games (<c>PlayerStories:OneTrickMinShare</c>).</summary>
+        public bool OneTrick { get; init; }
+
+        /// <summary><c>100+</c>, <c>75+</c> or <c>50+</c>: the hero level the mastery tier proves.</summary>
+        public string HeroLevel =>
+            MasteryTier switch
+            {
+                >= 5 => "100+",
+                4 => "75+",
+                3 => "50+",
+                _ => null,
+            };
+
         /// <summary>Kills/deaths/assists as the score screen writes them: <c>12/0/9</c>.</summary>
         public string Score => $"{Kills}/{Deaths}/{Assists}";
 
@@ -303,6 +330,9 @@ public static class HeroGameplayTitle
     public const int StrongTier = 10;
     public const int PlainTier = 11;
     public const int BareTier = 12;
+
+    /// <summary>A wording about the player's expertise: it joins whichever tier is strongest (#607).</summary>
+    public const int ExpertTier = -1;
 
     public static readonly IReadOnlyList<Line> Lines = BuildLines();
 
@@ -511,6 +541,34 @@ public static class HeroGameplayTitle
             (f, n) => $"Watch {n}: {f.Score}",
             (f, n) => $"{n} all game long: {f.Score}",
             (f, n) => $"Every minute of {n}: {f.Score}"
+        );
+
+        // How much the player has played the hero. The hero level is the replay's own; the games
+        // and the one-trick are the player's Heroes Profile history from before the match.
+        Add(
+            ExpertTier,
+            f => f.HasScore && f.HeroLevel != null,
+            (f, n) => $"Level {f.HeroLevel} {n}: {f.Score}",
+            (f, n) => $"Hero level {f.HeroLevel} {n}: {f.Score}",
+            (f, n) => $"{n} at hero level {f.HeroLevel}: {f.Score}",
+            (f, n) => $"A level {f.HeroLevel} {n} at work: {f.Score}",
+            (f, n) => $"What a level {f.HeroLevel} {n} looks like: {f.Score}",
+            (f, n) => $"Veteran {n}, hero level {f.HeroLevel}: {f.Score}"
+        );
+        Add(
+            ExpertTier,
+            f => f.HasScore && f.CareerGames > 0,
+            (f, n) => $"{f.CareerGames}-game {n} main: {f.Score}",
+            (f, n) => $"{f.CareerGames} games of {n}: {f.Score}",
+            (f, n) => $"{n} specialist, {f.CareerGames} games in: {f.Score}",
+            (f, n) => $"{f.CareerGames} games deep on {n}: {f.Score}"
+        );
+        Add(
+            ExpertTier,
+            f => f.HasScore && f.OneTrick,
+            (f, n) => $"{n} one-trick: {f.Score}",
+            (f, n) => $"The {n} one-trick: {f.Score}",
+            (f, n) => $"{n} or nothing: {f.Score}"
         );
 
         Add(BareTier, _ => true, (_, n) => n);

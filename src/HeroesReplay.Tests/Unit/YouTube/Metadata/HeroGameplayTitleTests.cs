@@ -329,6 +329,47 @@ public class HeroGameplayTitleTests
         );
     }
 
+    [Fact]
+    public void Expertise_JoinsTheStrongestFactsWordings_AndIsNeverSaidWithoutItsFact()
+    {
+        HeroGameplayTitle.Facts expert = Facts(
+            12,
+            0,
+            9,
+            masteryTier: 5,
+            careerGames: 600,
+            oneTrick: true
+        );
+        (IReadOnlyList<HeroGameplayTitle.Line> pool, _) = HeroGameplayTitle.Order(
+            expert,
+            "65550003"
+        );
+        string[] texts = pool.Select(line => line.Text(expert, "Li-Ming")).ToArray();
+
+        Assert.Contains("Level 100+ Li-Ming: 12/0/9", texts);
+        Assert.Contains("600-game Li-Ming main: 12/0/9", texts);
+        Assert.Contains("Li-Ming one-trick: 12/0/9", texts);
+        Assert.Contains("Unkillable Li-Ming: 12/0/9", texts);
+        Assert.All(pool, line =>
+            Assert.True(
+                line.Tier is HeroGameplayTitle.ExpertTier or HeroGameplayTitle.DeathlessCarryTier
+            )
+        );
+
+        // Hero level 25 (tier 2) is not said, and neither are games or a one-trick nobody read.
+        HeroGameplayTitle.Facts casual = Facts(12, 0, 9, masteryTier: 2);
+        (
+            IReadOnlyList<HeroGameplayTitle.Line> plain,
+            IReadOnlyList<HeroGameplayTitle.Line> weaker
+        ) = HeroGameplayTitle.Order(casual, "65550003");
+        Assert.DoesNotContain(plain.Concat(weaker), line =>
+            line.Tier == HeroGameplayTitle.ExpertTier
+        );
+        Assert.Equal("75+", Facts(1, 1, 1, masteryTier: 4).HeroLevel);
+        Assert.Equal("50+", Facts(1, 1, 1, masteryTier: 3).HeroLevel);
+        Assert.Null(Facts(1, 1, 1, masteryTier: 2).HeroLevel);
+    }
+
     private static int Top(HeroGameplayTitle.Facts facts) =>
         HeroGameplayTitle.Order(facts, "65550003").Pool[0].Tier;
 
@@ -356,7 +397,10 @@ public class HeroGameplayTitleTests
         int tripleKills = 0,
         string feat = null,
         string objective = null,
-        double damageShare = 0
+        double damageShare = 0,
+        int masteryTier = 0,
+        int careerGames = 0,
+        bool oneTrick = false
     ) =>
         new()
         {
@@ -373,6 +417,9 @@ public class HeroGameplayTitleTests
             Feat = feat,
             Objective = objective,
             DamageShare = damageShare,
+            MasteryTier = masteryTier,
+            CareerGames = careerGames,
+            OneTrick = oneTrick,
         };
 
     /// <summary>Facts every line's condition holds for, so each line's text can be read.</summary>
@@ -386,7 +433,10 @@ public class HeroGameplayTitleTests
             tripleKills: 2,
             feat: "9 clutch heals",
             objective: "52% of Immortal damage",
-            damageShare: 0.4
+            damageShare: 0.4,
+            masteryTier: 5,
+            careerGames: 600,
+            oneTrick: true
         );
 
     private static LoadedReplay Focused(

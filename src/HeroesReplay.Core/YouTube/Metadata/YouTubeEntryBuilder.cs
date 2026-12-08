@@ -4,6 +4,7 @@ using Heroes.ReplayParser;
 using HeroesReplay.Core.Analysis.Insights;
 using HeroesReplay.Core.HeroesData;
 using HeroesReplay.Core.HeroesProfile;
+using HeroesReplay.Core.HeroFocus.Cards;
 using HeroesReplay.Core.MediaPolicy;
 using HeroesReplay.Core.Replays;
 using HeroesReplay.Core.Requests;
@@ -56,6 +57,7 @@ public static class YouTubeEntryBuilder
             HeroFocus = facts.HeroFocus,
             HeroFocusKda = facts.HeroFocus == null ? null : Kda(loaded),
             HeroFocusPlayer = facts.HeroFocus == null ? null : loaded?.FocusPick?.Player,
+            HeroFocusMasteryTier = MasteryTier(loaded),
             IsCompleteRecording = isCompleteRecording,
             HeroStats = heroStats,
             Insights = insights,
@@ -126,6 +128,19 @@ public static class YouTubeEntryBuilder
             DescriptionLines = lines.ToArray(),
             Tags = metadata.Tags == null ? [] : [.. metadata.Tags],
         };
+    }
+
+    /// <summary>
+    /// The mastery tier the replay records for the player the camera follows (a request's player,
+    /// else the focus pick's) on their hero, or 0.
+    /// </summary>
+    private static int MasteryTier(LoadedReplay loaded)
+    {
+        Player[] players = loaded?.Replay?.Players;
+        int? index = ReplayFocus.PlayerIndex(loaded);
+        return players != null && index is int slot && slot >= 0 && slot < players.Length
+            ? FocusCardBuilder.MasteryTier(players[slot], null)
+            : 0;
     }
 
     /// <summary>The focus player's score screen kills, deaths and assists: <c>12/0/9</c>.</summary>
