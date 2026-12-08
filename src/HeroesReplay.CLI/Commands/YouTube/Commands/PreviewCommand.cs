@@ -34,7 +34,7 @@ public class PreviewCommand : Command
     public PreviewCommand()
         : base(
             "preview",
-            "Print the full match title, description lines and tags a .StormReplay would get, with its match insights: the solo laners, standouts, MVP, camps, core race, comeback, each player's closest guide build, and the hero the focus timeline follows most. Highlights (YouTube:Titles:Highlights) are on for the preview unless --configured. Mode and rank come from a cache-style file name (<id>_<mode>_<rank>_<map>_...). Offline and read-only: no YouTube, Heroes Profile, game or OBS."
+            "Print the title, description lines and tags a .StormReplay would get as a match spectate video (or with --focus as a hero gameplay video), with its match insights: the solo laners, standouts, MVP, camps, core race, comeback, each player's closest guide build, and the hero the focus timeline follows most. Highlights (YouTube:Titles:Highlights) are on for the preview unless --configured. Mode and rank come from a cache-style file name (<id>_<mode>_<rank>_<map>_...). Offline and read-only: no YouTube, Heroes Profile, game or OBS."
         )
     {
         var replayOption = new Option<string>("--replay")
@@ -54,7 +54,7 @@ public class PreviewCommand : Command
         var focusOption = new Option<string>("--focus")
         {
             Description =
-                "Preview the replay as the cycle's focus-hero video (#433) following this player (Name#1234): the 'Build Hero gameplay' title, the 'Hero focus:' line and the focus tags.",
+                "Preview the replay as a hero gameplay video, the cycle's focus pick (#433), following this player (Name#1234): the 'Hero gameplay - ...' title, the 'Hero focus:' line and the focus tags. Without it the replay is previewed as a match spectate.",
         };
         Options.Add(replayOption);
         Options.Add(configuredOption);

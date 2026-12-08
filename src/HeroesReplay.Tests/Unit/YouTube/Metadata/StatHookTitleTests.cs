@@ -34,7 +34,7 @@ public sealed class StatHookTitleTests : IDisposable
     }
 
     [Fact]
-    public void Hook_TakesTheDraftSlotAndTheAttributionLeadsTheDescription()
+    public void Hook_TakesTheDraftSlotAndTheAttributionFollowsTheModeLine()
     {
         FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(
             Match(),
@@ -42,18 +42,18 @@ public sealed class StatHookTitleTests : IDisposable
         );
 
         Assert.Equal(
-            "Garden of Terror - Storm League - Diamond 2 - Valla + Whitemane duo - 65644212",
+            "Match spectate - Garden of Terror - Storm League - Diamond 2 - Valla + Whitemane duo - 65644212",
             metadata.Title
         );
         Assert.Equal("Valla + Whitemane duo", metadata.StatHook);
-        Assert.Equal(StatHookPicker.Attribution, metadata.DescriptionLines[0]);
-        Assert.Equal("Full match.", metadata.DescriptionLines[1]);
+        Assert.Equal(StatHookPicker.Attribution, metadata.DescriptionLines[1]);
+        Assert.Equal("Complete match recording.", metadata.DescriptionLines[2]);
         Assert.Contains(
             "Stats: Valla and Whitemane won 56.7% of 577 games together (Storm League, patch 2.57).",
             metadata.DescriptionLines
         );
         Assert.True(metadata.ClaimsFullMatch);
-        Assert.Equal("12", metadata.TemplateVersion);
+        Assert.Equal("13", metadata.TemplateVersion);
     }
 
     [Fact]
@@ -114,9 +114,12 @@ public sealed class StatHookTitleTests : IDisposable
 
         foreach (FullMatchMetadata plain in new[] { metadata, noStats })
         {
-            Assert.Equal("Garden of Terror - Storm League - Diamond 2 - 65644212", plain.Title);
+            Assert.Equal(
+                "Match spectate - Garden of Terror - Storm League - Diamond 2 - 65644212",
+                plain.Title
+            );
             Assert.Null(plain.StatHook);
-            Assert.Equal("Full match.", plain.DescriptionLines[0]);
+            Assert.Equal("Complete match recording.", plain.DescriptionLines[1]);
             Assert.DoesNotContain(plain.DescriptionLines, line =>
                 line.StartsWith("Stats:", StringComparison.Ordinal)
             );
@@ -176,8 +179,6 @@ public sealed class StatHookTitleTests : IDisposable
         {
             Map = "Tomb of the Spider Queen",
             Rank = "Grandmaster",
-            FocusHero = "Alexstrasza",
-            NamedPlayer = true,
             Roster = new[]
             {
                 Blue("Valla"),
@@ -189,8 +190,9 @@ public sealed class StatHookTitleTests : IDisposable
 
         FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(input, Options(enabled: true));
 
+        Assert.Equal("Valla + Whitemane duo", metadata.StatHook);
         Assert.Equal(
-            "Alexstrasza focus - Ft. Xal'atath - Tomb of the Spider Queen - Storm League - Grandmaster - 65644212",
+            "Match spectate - Ft. Xal'atath - Tomb of the Spider Queen - Storm League - Grandmaster - 65644212",
             metadata.Title
         );
         Assert.True(metadata.Title.Length <= FullMatchMetadataBuilder.TitleMaxCharacters);
@@ -199,7 +201,7 @@ public sealed class StatHookTitleTests : IDisposable
     }
 
     [Fact]
-    public void Hook_SkipsTheNamedAndFeaturedHeroes()
+    public void Hook_SkipsTheFeaturedHero_AndAHeroGameplayTitleTakesNone()
     {
         HeroStatsSnapshot stats = Snapshot(
             Hero(
@@ -221,16 +223,26 @@ public sealed class StatHookTitleTests : IDisposable
         };
 
         FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(input, Options(enabled: true));
+        FullMatchMetadata spectate = FullMatchMetadataBuilder.Build(
+            input with
+            {
+                FocusHero = null,
+                NamedPlayer = false,
+            },
+            Options(enabled: true)
+        );
 
         Assert.Null(metadata.StatHook);
         Assert.Equal(
-            "Alexstrasza focus - Ft. Xal'atath - Garden of Terror - Storm League - Diamond 2 - 65644212",
+            "Hero gameplay - Alexstrasza - Garden of Terror - Storm League - Diamond 2 - 65644212",
             metadata.Title
         );
+        Assert.Contains("Alexstrasza", spectate.StatHook, StringComparison.Ordinal);
+        Assert.DoesNotContain("Xal'atath", spectate.StatHook, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Entry_PutsTheAttributionOnTheSecondLineAfterTwitch()
+    public void Entry_PutsTheAttributionRightAfterTheModeLineAndTwitch()
     {
         LoadedReplay loaded = Loaded();
         var youtube = new YouTubeSettings
@@ -244,19 +256,19 @@ public sealed class StatHookTitleTests : IDisposable
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, youtube, true, null, DuoStats());
 
         Assert.Equal(
-            "Garden of Terror - Storm League - Diamond 2 - Valla + Whitemane duo - 65644212",
+            "Match spectate - Garden of Terror - Storm League - Diamond 2 - Valla + Whitemane duo - 65644212",
             entry.Title
         );
-        Assert.StartsWith("Twitch: ", entry.DescriptionLines[0], StringComparison.Ordinal);
-        Assert.Equal(StatHookPicker.Attribution, entry.DescriptionLines[1]);
+        Assert.StartsWith("Twitch: ", entry.DescriptionLines[1], StringComparison.Ordinal);
+        Assert.Equal(StatHookPicker.Attribution, entry.DescriptionLines[2]);
         Assert.Contains(
             "https://www.heroesprofile.com/",
-            entry.DescriptionLines[1],
+            entry.DescriptionLines[2],
             StringComparison.Ordinal
         );
         Assert.Contains(
             "Data provided by Heroes Profile",
-            entry.DescriptionLines[1],
+            entry.DescriptionLines[2],
             StringComparison.Ordinal
         );
     }

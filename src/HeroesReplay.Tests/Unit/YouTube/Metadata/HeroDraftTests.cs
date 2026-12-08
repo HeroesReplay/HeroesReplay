@@ -209,7 +209,7 @@ public class HeroDraftTests
         );
 
         Assert.Equal(
-            "Cursed Hollow - Storm League - Diamond - Double tank - 65550001",
+            "Match spectate - Cursed Hollow - Storm League - Diamond - Double tank - 65550001",
             metadata.Title
         );
         Assert.Contains("Draft: Double tank", metadata.DescriptionLines);
