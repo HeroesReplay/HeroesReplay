@@ -195,12 +195,14 @@ public class HeroesProfileProviderDownloadTests
     {
         // #510: three current-patch candidates; 65580002 has a deathless carry.
         string root = NewRoot();
-        var service = new ListedDownloads(newest: 65580010, listPage: minId => minId switch
+        var service = new ListedDownloads(newest: 65580010, listPage: minId =>
+            minId switch
             {
                 < 65580003 => Builds((65580001, Current), (65580002, Current), (65580003, Current)),
                 < 65580004 => Builds((65580004, Current)),
                 _ => ReplayListing.Empty,
-            });
+            }
+        );
         var details = new Details(
             Game(65580001, 11),
             Game(65580002, 20, new ReplayScoreLine(0, "Valla", 12, 0, 9, 21, 21, 3, 240)),
@@ -233,12 +235,14 @@ public class HeroesProfileProviderDownloadTests
         var carry = new ReplayScoreLine(0, "Valla", 12, 0, 9, 21, 21, 3, 240);
         var contested = new ReplayExperience(20, 4, 0.22, 0.03);
         string root = NewRoot();
-        var service = new ListedDownloads(newest: 65580010, listPage: minId => minId switch
+        var service = new ListedDownloads(newest: 65580010, listPage: minId =>
+            minId switch
             {
                 < 65580003 => Builds((65580001, Current), (65580002, Current), (65580003, Current)),
                 < 65580006 => Builds((65580004, Current), (65580005, Current), (65580006, Current)),
                 _ => ReplayListing.Empty,
-            });
+            }
+        );
         var details = new Details(
             Game(65580001, 20, carry),
             Game(65580002, 20) with
@@ -298,12 +302,14 @@ public class HeroesProfileProviderDownloadTests
     public async Task DownloadNextAsync_ReadsAheadForTheCurrentPatch()
     {
         string root = NewRoot();
-        var service = new ListedDownloads(newest: 65581010, listPage: minId => minId switch
+        var service = new ListedDownloads(newest: 65581010, listPage: minId =>
+            minId switch
             {
                 < 65580001 => Builds((65580001, Previous)),
                 < 65581001 => Builds((65581001, Current)),
                 _ => ReplayListing.Empty,
-            });
+            }
+        );
 
         try
         {
