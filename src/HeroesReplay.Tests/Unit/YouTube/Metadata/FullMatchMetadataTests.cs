@@ -69,7 +69,7 @@ public class FullMatchMetadataTests
         Assert.DoesNotContain("ViewerZZ", ordinary.Description);
         Assert.DoesNotContain("Complete match recording.", ordinary.Description);
         Assert.Equal(
-            "Hero gameplay - Greymane - Alterac Pass - Storm League - Master - 222",
+            "Greymane gameplay - Alterac Pass - Storm League - Master - 222",
             requested.Title
         );
         Assert.DoesNotContain("Pentakill", requested.Title, StringComparison.OrdinalIgnoreCase);
@@ -94,7 +94,7 @@ public class FullMatchMetadataTests
         Assert.Equal(first.Description, second.Description);
         Assert.Equal(first.Tags, second.Tags);
         Assert.Equal(FullMatchMetadataBuilder.TemplateVersion, first.TemplateVersion);
-        Assert.Equal("13", first.TemplateVersion);
+        Assert.Equal("14", first.TemplateVersion);
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public class FullMatchMetadataTests
         Assert.False(empty.ClaimsFullMatch);
         Assert.False(missing.ClaimsPentakill);
         Assert.False(missing.ClaimsTeamWipe);
-        Assert.Equal("13", missing.TemplateVersion);
+        Assert.Equal("14", missing.TemplateVersion);
         Assert.Null(missing.ReplayId);
         Assert.Null(missing.HeroesProfileUrl);
     }

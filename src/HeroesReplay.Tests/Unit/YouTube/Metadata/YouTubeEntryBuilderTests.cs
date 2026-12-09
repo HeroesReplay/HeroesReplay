@@ -305,10 +305,7 @@ public class YouTubeEntryBuilderTests
 
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
-        Assert.Equal(
-            "Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond 3 - 1",
-            entry.Title
-        );
+        Assert.Equal("Illidan gameplay - Dragon Shire - Storm League - Diamond 3 - 1", entry.Title);
         Assert.DoesNotContain("Full match", entry.Title, System.StringComparison.Ordinal);
         Assert.DoesNotContain("MMR", entry.Title, System.StringComparison.OrdinalIgnoreCase);
     }
@@ -332,10 +329,7 @@ public class YouTubeEntryBuilderTests
             heroCatalog: DiabloCatalog
         );
 
-        Assert.Equal(
-            "Hero gameplay - Diablo - Dragon Shire - Storm League - Diamond 3 - 1",
-            entry.Title
-        );
+        Assert.Equal("Diablo gameplay - Dragon Shire - Storm League - Diamond 3 - 1", entry.Title);
         Assert.Contains("Featured: Diablo", entry.DescriptionLines);
         Assert.Equal("Diablo", YouTubeVideoFacts.FocusHero(entry.DescriptionLines));
         Assert.Equal("Diablo", entry.Hero);
@@ -426,10 +420,7 @@ public class YouTubeEntryBuilderTests
 
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
-        Assert.Equal(
-            "Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond 3 - 1",
-            entry.Title
-        );
+        Assert.Equal("Illidan gameplay - Dragon Shire - Storm League - Diamond 3 - 1", entry.Title);
         Assert.DoesNotContain("MMR", entry.Title, System.StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(entry.DescriptionLines, line =>
             line.Contains("MMR", System.StringComparison.OrdinalIgnoreCase)

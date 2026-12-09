@@ -212,13 +212,15 @@ public sealed class PlayerStoryTests
             string title = FullMatchMetadataBuilder
                 .Build(input with { ReplayId = id }, options)
                 .Title;
-            Assert.StartsWith("Hero gameplay - ", title);
+            Assert.StartsWith("Kerrigan gameplay - ", title);
             hooks.Add(title.Split(" - ")[1]);
         }
 
         Assert.Contains(hooks, hook => hook.Contains("640", StringComparison.Ordinal));
         Assert.Contains(hooks, hook => hook.Contains("100+", StringComparison.Ordinal));
-        Assert.All(hooks, hook => Assert.Contains("Kerrigan", hook, StringComparison.Ordinal));
+        Assert.All(hooks, hook =>
+            Assert.DoesNotContain("Kerrigan", hook, StringComparison.Ordinal)
+        );
 
         FullMatchMetadata metadata = FullMatchMetadataBuilder.Build(input, options);
         Assert.Contains(

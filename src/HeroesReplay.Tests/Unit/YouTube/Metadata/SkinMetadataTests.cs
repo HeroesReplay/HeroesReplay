@@ -95,7 +95,7 @@ public class SkinMetadataTests
         );
 
         Assert.Equal(
-            "Hero gameplay - Mephisto 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345",
+            "Mephisto gameplay - Sharp: 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345",
             metadata.Title
         );
         Assert.DoesNotContain("Holy Holstein", metadata.Title);
@@ -158,16 +158,13 @@ public class SkinMetadataTests
     [Theory]
     [InlineData(
         115,
-        "Hero gameplay - Lightning Nova Mephisto 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345"
+        "Mephisto gameplay - Lightning Nova build: 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345"
     )]
     [InlineData(
         100,
-        "Hero gameplay - Mephisto 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345"
+        "Mephisto gameplay - 12/2/8 - Moophisto skin - Tomb of the Spider Queen - Diamond 2 - 66812345"
     )]
-    [InlineData(
-        90,
-        "Hero gameplay - Mephisto 12/2/8 - Tomb of the Spider Queen - Diamond 2 - 66812345"
-    )]
+    [InlineData(90, "Mephisto gameplay - 12/2/8 - Tomb of the Spider Queen - Diamond 2 - 66812345")]
     public void HeroGameplayTitle_DropsTheModeThenTheBuildBeforeTheSkin(int max, string expected)
     {
         string title = HeroGameplayTitle.Compose(
