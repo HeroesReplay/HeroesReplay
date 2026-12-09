@@ -5,7 +5,7 @@ using HeroesReplay.Core.Analysis.Insights.Focused;
 namespace HeroesReplay.Core.YouTube.Metadata.Highlights;
 
 /// <summary>
-/// Highlights about the match's shape (#412): a core race and an insane comeback. None names the
+/// Highlights about the match's shape (#412): a core race and a comeback. None names the
 /// winner, and none calls out a team.
 /// </summary>
 public sealed class MatchHighlights : IHighlightSource
@@ -27,7 +27,7 @@ public sealed class MatchHighlights : IHighlightSource
             yield return new Highlight(
                 HighlightKind.Comeback,
                 null,
-                new[] { "Insane comeback" },
+                ComebackTitle.Variants(context.Insights.Comeback, context.ReplayId),
                 "Comeback"
             );
         }

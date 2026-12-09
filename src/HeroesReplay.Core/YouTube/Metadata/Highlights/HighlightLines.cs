@@ -101,7 +101,7 @@ public static class HighlightLines
 
         if (context.Insights.Comeback.Comeback)
         {
-            parts.Add("insane comeback");
+            parts.Add(ComebackTitle.Line(context.Insights.Comeback));
         }
 
         if (context.Insights.Pirates?.Pirates == true)

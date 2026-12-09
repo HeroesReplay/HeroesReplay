@@ -69,7 +69,7 @@ public class FullMatchHighlightTests
         );
 
         Assert.Equal(
-            "Match spectate - Valla, Muradin & Orphea - Insane comeback - Garden of Terror - Master - 65581797",
+            "Match spectate - Valla, Muradin & Orphea - Down but not out - Garden of Terror - Master - 65581797",
             metadata.Title
         );
         Assert.Equal(metadata.Title, metadata.Highlight);
