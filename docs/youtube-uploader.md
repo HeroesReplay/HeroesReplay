@@ -284,7 +284,7 @@ A paid request that ends at 16:00 that day publishes at 16:00, as soon as it is 
 A full-length video is one of two kinds, and its title and description say which (#601):
 
 - **Match spectate.** The calculators' camera moves between all ten heroes. The title starts `Match spectate - ` and names the heroes the camera followed most, never one hero's score.
-- **Hero gameplay.** The camera follows one hero for the whole match, and shows the rest of the game only while that hero is dead: the cycle's focus pick (#433), or a viewer request that named a player. The title starts `Hero gameplay - ` and is about that hero.
+- **Hero gameplay.** The camera follows one hero for the whole match, and shows the rest of the game only while that hero is dead: the cycle's focus pick (#433), or a viewer request that named a player. The title starts with the hero's name, `Li-Ming gameplay - `, and is about that hero. Template 13 opened every one with a fixed `Hero gameplay - `; template 14 names the hero there instead, since `Hero` told the viewer nothing and cost title characters (owner decision 2026-12-09). `Hero gameplay` stays the name of the kind: its playlist, its tag and the views report.
 
 The owner chose these two names on 2026-12-08 after a viewer asked, under a video titled `MVP Dragonflight Deathwing 6/0/6 - Haunted Mines - …`, why the camera did not follow "the person the video is about". That video was a match spectate: the camera followed Deathwing for 37 s of 16 minutes. On 176 Storm League replays, 69% of titles led with one hero's performance, and that hero had 9.7% of the camera on average. A title never says "full match". Videos uploaded before template 13 keep their old titles.
 
@@ -296,33 +296,33 @@ A title is one line of at most 100 characters. It never names a date, an MMR, or
 - **The hook** is a match highlight (below) about the match itself (a comeback, a core race, Juice Pirates, the solo lane pair), or a pentakill or repeated triple kills of a hero the title already names. One hero's score, award, MVP or story never leads a video the camera did not give them; those stay in the description and the tags.
 - **Too long.** The draft note goes first, then the new-hero part, then the mode while a rank stays (the `Mode:` line and the tags keep it). Then the hook's shorter wordings, the third hero, the hook, the rank, and last the heroes.
 
-**Hero gameplay:** `Hero gameplay - Unkillable Teleport Li-Ming: 12/0/9 - [new skin] - Map - Mode - Rank - [draft note] - ReplayId` (`HeroGameplayTitle`).
+**Hero gameplay:** `Li-Ming gameplay - Unkillable Teleport: 12/0/9 - [new skin] - Map - Mode - Rank - [draft note] - ReplayId` (`HeroGameplayTitle`).
 
-- **The hook** names the hero, with its guide build when the build is significant (the rules under Builds in a title, below), and says what the player's own score screen proves. `HeroGameplayTitle.Lines` holds about 125 wordings in tiers. The strongest fact the player has picks the tier, and the replay id picks one of that tier's wordings and the expertise wordings (#607), so a replay always gets the same title and the channel does not repeat one. `YouTube:Titles:HeroGameplay:Hooks` false writes the plain `Teleport Li-Ming 12/0/9`.
+- **The hook** never names the hero again, since the title opens with it. It names the guide build when the build is significant (the rules under Builds in a title, below), and says what the player's own score screen proves. `HeroGameplayTitle.Lines` holds about 125 wordings in tiers. The strongest fact the player has picks the tier, and the replay id picks one of that tier's wordings and the expertise wordings (#607), so a replay always gets the same title and the channel does not repeat one. `YouTube:Titles:HeroGameplay:Hooks` false writes the plain `Teleport build: 12/0/9`, or `12/0/9` without a build.
 
   | Tier | The player has | Example |
   | --- | --- | --- |
-  | Pentakill | A pentakill of their own | `Pentakill Teleport Li-Ming: 14/2/6` |
-  | Deathless carry | No deaths and 8 or more kills (`DeathlessCarryKills`) | `Unkillable Teleport Li-Ming: 12/0/9` |
-  | Dominant | 10 or more kills and at most 1 death (`DominantKills`, `DominantMaxDeaths`) | `Valla on a rampage: 14/1/6` |
-  | Triple kills | 2 or more triple kills (`Highlights:TripleKillMinBursts`) | `Kael'thas lands 2 triple kills: 9/3/4` |
-  | MVP | The game's MVP award | `Dragonflight Deathwing earns MVP: 6/0/6` |
-  | Award or objective | A standout award with its count, or the map objective's standout | `9 clutch heals for Rehgar: 1/3/9` |
-  | Deathless | No deaths and 8 or more kills plus assists (`DeathlessTakedowns`) | `Ranger Tyrande stays alive all game: 5/0/16` |
-  | Kills | 10 or more kills (`ManyKills`) | `Imperius racks up 13 kills: 13/5/19` |
-  | Assists | 15 or more assists and at most 3 deaths (`ManyAssists`, `ManyAssistsMaxDeaths`) | `Li Li holds the team together: 1/2/19` |
-  | Damage | 35% or more of the team's hero damage (`DamageShare`) | `Gul'dan deals 38% of the team's hero damage` |
-  | Strong | 5 or more kills and assists per death, 8 or more of them (`StrongRatio`, `StrongTakedowns`) | `Sharp Muradin: 5/2/9` |
-  | Plain | Any score | `Rexxar in action: 3/7/4` |
-  | Expertise (joins the strongest tier, #607) | Hero level 50, 75 or 100 on the hero, which the replay records as a mastery tier (#603). Or, from the player's Heroes Profile history, 300 or more Storm League games on the hero (`PlayerStories:MainMinCareerGames`), or the hero in 70% of their recent games (`OneTrickMinShare`) | `Level 100+ Lúcio: 0/1/5`, `640-game Kerrigan main: 9/2/7`, `Murky one-trick: 4/6/9` |
+  | Pentakill | A pentakill of their own | `Pentakill Teleport: 14/2/6` |
+  | Deathless carry | No deaths and 8 or more kills (`DeathlessCarryKills`) | `Unkillable Teleport: 12/0/9` |
+  | Dominant | 10 or more kills and at most 1 death (`DominantKills`, `DominantMaxDeaths`) | `On a rampage: 14/1/6` |
+  | Triple kills | 2 or more triple kills (`Highlights:TripleKillMinBursts`) | `Lands 2 triple kills: 9/3/4` |
+  | MVP | The game's MVP award | `Dragonflight MVP: 6/0/6` |
+  | Award or objective | A standout award with its count, or the map objective's standout | `9 clutch heals: 1/3/9` |
+  | Deathless | No deaths and 8 or more kills plus assists (`DeathlessTakedowns`) | `Stays alive all game: 5/0/16` |
+  | Kills | 10 or more kills (`ManyKills`) | `Racks up 13 kills: 13/5/19` |
+  | Assists | 15 or more assists and at most 3 deaths (`ManyAssists`, `ManyAssistsMaxDeaths`) | `Holds the team together: 1/2/19` |
+  | Damage | 35% or more of the team's hero damage (`DamageShare`) | `Deals 38% of the team's hero damage` |
+  | Strong | 5 or more kills and assists per death, 8 or more of them (`StrongRatio`, `StrongTakedowns`) | `Sharp: 5/2/9` |
+  | Plain | Any score | `In action: 3/7/4` |
+  | Expertise (joins the strongest tier, #607) | Hero level 50, 75 or 100 on the hero, which the replay records as a mastery tier (#603). Or, from the player's Heroes Profile history, 300 or more Storm League games on the hero (`PlayerStories:MainMinCareerGames`), or the hero in 70% of their recent games (`OneTrickMinShare`) | `Level 100+: 0/1/5`, `640-game main: 9/2/7`, `One-trick: 4/6/9` |
 
 - **What a wording may say.** No wording says or implies who won ("wins", "carries the team"), and none claims more than its fact: "Unkillable" needs no deaths, "dominates" needs the dominant tier. A wording is never "insane" or "best ever". `HeroGameplayTitleTests` checks every line.
-- **The score** is the focus pick's own score screen, or for a request the player's line in `insights.json`; a request without insights gets `Hero gameplay - Illidan - Dragon Shire - …`.
+- **The score** is the focus pick's own score screen, or for a request the player's line in `insights.json`; a request without insights gets `Illidan gameplay - Dragon Shire - …`.
 - **Too long.** The draft note goes first, then the mode while a rank stays. Then another wording of the same fact, then the build, then a weaker fact's wording. A new skin (`YouTube:Titles:Skins`) outlives all of those, and goes before the score and the rank.
 
 The other rules of both kinds:
 
-- A reward that names a player is a hero gameplay video: `Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond 3 - 65550001` (it was `Illidan focus - …` before template 13). The title never names the Twitch viewer. The hero, here and on the description's `Featured:` line, is the catalog's English name of the hero that player played (below), not the replay's character name, which is in the uploader's game language (a Russian client writes `Диабло` for Diablo). Videos uploaded before that keep their old `Featured:` text.
+- A reward that names a player is a hero gameplay video: `Illidan gameplay - Dragon Shire - Storm League - Diamond 3 - 65550001` (it was `Hero gameplay - Illidan - …` in template 13 and `Illidan focus - …` before). The title never names the Twitch viewer. The hero, here and on the description's `Featured:` line, is the catalog's English name of the hero that player played (below), not the replay's character name, which is in the uploader's game language (a Russian client writes `Диабло` for Diablo). Videos uploaded before that keep their old `Featured:` text.
 - A paid upload that does not name a player is a match spectate. The requestor is credited in the description only.
 - A new hero in a match spectate: `Match spectate - Ft. Xal'atath - Volskaya Foundry - Storm League - Diamond - 65389750`. Ft. means featuring. One hero only, and not when the title already names her for her screen time. A hero gameplay title has no `Ft.` part; the description's `Featuring:` line still names the new hero.
 

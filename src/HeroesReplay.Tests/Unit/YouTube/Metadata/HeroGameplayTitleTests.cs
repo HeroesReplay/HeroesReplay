@@ -14,8 +14,9 @@ using Xunit;
 namespace HeroesReplay.Tests.Unit.YouTube.Metadata;
 
 /// <summary>
-/// A hero gameplay video's title, description and tags (#433, #601): the mode first, then a hook
-/// that names the build and hero and says only what the player's score proves, the
+/// A hero gameplay video's title, description and tags (#433, #601): the hero's gameplay first
+/// (<c>Li-Ming gameplay</c>), then a hook that may name the build, never the hero again, and says
+/// only what the player's score proves, the
 /// <c>Hero focus:</c> line, never <c>Featured:</c>, and room for the <c>[TEST]</c> marker.
 /// </summary>
 [Trait(TestCategories.Category, TestCategories.Unit)]
@@ -39,14 +40,20 @@ public class HeroGameplayTitleTests
     };
 
     [Fact]
-    public void EveryLine_NamesTheHero_AndNeverTheSeparatorOrTheResult()
+    public void NoLine_NamesTheHeroAgain_NorTheSeparatorOrTheResult()
     {
         HeroGameplayTitle.Facts facts = Everything();
         foreach (HeroGameplayTitle.Line line in HeroGameplayTitle.Lines)
+        foreach (string build in new[] { "Teleport", null })
         {
-            string text = line.Text(facts, "Teleport Li-Ming");
+            string text = line.Text(facts, build);
+            if (text == null)
+            {
+                Assert.Equal(HeroGameplayTitle.BareTier, line.Tier);
+                continue;
+            }
 
-            Assert.Contains("Teleport Li-Ming", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Li-Ming", text, StringComparison.Ordinal);
             Assert.DoesNotContain(" - ", text, StringComparison.Ordinal);
             Assert.False(text.All(char.IsDigit), text);
             foreach (string word in NeverSaid)
@@ -61,7 +68,8 @@ public class HeroGameplayTitleTests
     {
         HeroGameplayTitle.Facts facts = Everything();
         string[] texts = HeroGameplayTitle
-            .Lines.Select(line => line.Text(facts, "Li-Ming"))
+            .Lines.Select(line => line.Text(facts, null))
+            .Where(text => text != null)
             .ToArray();
 
         Assert.True(texts.Length >= 100, texts.Length.ToString());
@@ -125,7 +133,7 @@ public class HeroGameplayTitleTests
         ) = HeroGameplayTitle.Order(Facts(6, 0, 6), "65550003");
         foreach (HeroGameplayTitle.Line line in pool.Concat(weaker))
         {
-            string text = line.Text(Facts(6, 0, 6), "Deathwing");
+            string text = line.Text(Facts(6, 0, 6), null);
             Assert.DoesNotContain("MVP", text, StringComparison.Ordinal);
             Assert.DoesNotContain("dominat", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Unkillable", text, StringComparison.Ordinal);
@@ -143,8 +151,11 @@ public class HeroGameplayTitleTests
             string title = Title(facts, id.ToString());
 
             Assert.Equal(title, Title(facts, id.ToString()));
-            Assert.StartsWith("Hero gameplay - ", title);
-            Assert.Contains("Teleport Li-Ming", title, StringComparison.Ordinal);
+            Assert.StartsWith("Li-Ming gameplay - ", title);
+            Assert.Equal(
+                title.IndexOf("Li-Ming", StringComparison.Ordinal),
+                title.LastIndexOf("Li-Ming", StringComparison.Ordinal)
+            );
             Assert.True(YouTubeReplayMatch.TryReadTitleId(title, out int read), title);
             Assert.Equal(id, read);
             seen.Add(title.Split(" - ")[1]);
@@ -156,25 +167,24 @@ public class HeroGameplayTitleTests
     [Theory]
     [InlineData(
         200,
-        "Hero gameplay - Teleport Li-Ming 12/0/9 - Moophisto skin - Alterac Pass - Storm League - Diamond - Double healer - 65550003"
+        "Li-Ming gameplay - Teleport build: 12/0/9 - Moophisto skin - Alterac Pass - Storm League - Diamond - Double healer - 65550003"
     )]
     [InlineData(
         110,
-        "Hero gameplay - Teleport Li-Ming 12/0/9 - Moophisto skin - Alterac Pass - Storm League - Diamond - 65550003"
+        "Li-Ming gameplay - Teleport build: 12/0/9 - Moophisto skin - Alterac Pass - Storm League - Diamond - 65550003"
     )]
     [InlineData(
         95,
-        "Hero gameplay - Teleport Li-Ming 12/0/9 - Moophisto skin - Alterac Pass - Diamond - 65550003"
+        "Li-Ming gameplay - Teleport build: 12/0/9 - Moophisto skin - Alterac Pass - Diamond - 65550003"
     )]
     [InlineData(
-        90,
-        "Hero gameplay - Li-Ming 12/0/9 - Moophisto skin - Alterac Pass - Diamond - 65550003"
+        80,
+        "Li-Ming gameplay - 12/0/9 - Moophisto skin - Alterac Pass - Diamond - 65550003"
     )]
-    [InlineData(80, "Hero gameplay - Teleport Li-Ming 12/0/9 - Alterac Pass - Diamond - 65550003")]
-    [InlineData(70, "Hero gameplay - Li-Ming 12/0/9 - Alterac Pass - Diamond - 65550003")]
-    [InlineData(65, "Hero gameplay - Li-Ming - Alterac Pass - Diamond - 65550003")]
-    [InlineData(55, "Hero gameplay - Li-Ming - Alterac Pass - 65550003")]
-    [InlineData(40, "Hero gameplay - Li-Ming - 65550003")]
+    [InlineData(65, "Li-Ming gameplay - 12/0/9 - Alterac Pass - Diamond - 65550003")]
+    [InlineData(60, "Li-Ming gameplay - Alterac Pass - Storm League - 65550003")]
+    [InlineData(55, "Li-Ming gameplay - Alterac Pass - 65550003")]
+    [InlineData(40, "Li-Ming gameplay - 65550003")]
     [InlineData(20, null)]
     public void OverTheLimit_TheDraftGoesFirst_ThenTheMode_TheBuild_TheSkin_AndTheScore(
         int limit,
@@ -215,7 +225,7 @@ public class HeroGameplayTitleTests
                 new YouTubeSettings { TitlePrefix = "[TEST]", PrivacyStatus = "private" }
             );
 
-            Assert.StartsWith("[TEST] Hero gameplay - ", entry.Title);
+            Assert.StartsWith("[TEST] The Lost Vikings gameplay - ", entry.Title);
             Assert.Contains("The Lost Vikings", entry.Title, StringComparison.Ordinal);
             Assert.Contains("Tomb of the Spider Queen", entry.Title, StringComparison.Ordinal);
             Assert.True(
@@ -237,7 +247,7 @@ public class HeroGameplayTitleTests
 
         Assert.Equal(Title(Facts(12, 0, 9, label: "Teleport Li-Ming"), "65550003"), entry.Title);
         Assert.Equal(
-            "Hero gameplay: the camera follows Li-Ming for the whole match, and shows the rest of the game only while Li-Ming is dead.",
+            "Li-Ming gameplay: the camera follows Li-Ming for the whole match, and shows the rest of the game only while Li-Ming is dead.",
             entry.DescriptionLines[0]
         );
         Assert.Equal("Twitch: https://twitch.tv/saltysadism", entry.DescriptionLines[1]);
@@ -319,10 +329,13 @@ public class HeroGameplayTitleTests
         );
 
         Assert.Equal(
-            "Hero gameplay - Li-Ming - Alterac Pass - Storm League - Diamond - 65550003",
+            "Li-Ming gameplay - Alterac Pass - Storm League - Diamond - 65550003",
             entry.Title
         );
-        Assert.StartsWith("Hero gameplay: the camera follows Li-Ming ", entry.DescriptionLines[0]);
+        Assert.StartsWith(
+            "Li-Ming gameplay: the camera follows Li-Ming ",
+            entry.DescriptionLines[0]
+        );
         Assert.Contains("Featured: Li-Ming", entry.DescriptionLines);
         Assert.DoesNotContain(entry.DescriptionLines, line =>
             line.StartsWith("Hero focus:", StringComparison.Ordinal)
@@ -344,12 +357,12 @@ public class HeroGameplayTitleTests
             expert,
             "65550003"
         );
-        string[] texts = pool.Select(line => line.Text(expert, "Li-Ming")).ToArray();
+        string[] texts = pool.Select(line => line.Text(expert, null)).ToArray();
 
-        Assert.Contains("Level 100+ Li-Ming: 12/0/9", texts);
-        Assert.Contains("600-game Li-Ming main: 12/0/9", texts);
-        Assert.Contains("Li-Ming one-trick: 12/0/9", texts);
-        Assert.Contains("Unkillable Li-Ming: 12/0/9", texts);
+        Assert.Contains("Level 100+: 12/0/9", texts);
+        Assert.Contains("600-game main: 12/0/9", texts);
+        Assert.Contains("One-trick: 12/0/9", texts);
+        Assert.Contains("Unkillable: 12/0/9", texts);
         Assert.All(pool, line =>
             Assert.True(
                 line.Tier is HeroGameplayTitle.ExpertTier or HeroGameplayTitle.DeathlessCarryTier

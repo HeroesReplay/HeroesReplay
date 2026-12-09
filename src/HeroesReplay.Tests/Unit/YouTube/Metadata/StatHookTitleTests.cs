@@ -53,7 +53,7 @@ public sealed class StatHookTitleTests : IDisposable
             metadata.DescriptionLines
         );
         Assert.True(metadata.ClaimsFullMatch);
-        Assert.Equal("13", metadata.TemplateVersion);
+        Assert.Equal("14", metadata.TemplateVersion);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class StatHookTitleTests : IDisposable
 
         Assert.Null(metadata.StatHook);
         Assert.Equal(
-            "Hero gameplay - Alexstrasza - Garden of Terror - Storm League - Diamond 2 - 65644212",
+            "Alexstrasza gameplay - Garden of Terror - Storm League - Diamond 2 - 65644212",
             metadata.Title
         );
         Assert.Contains("Alexstrasza", spectate.StatHook, StringComparison.Ordinal);

@@ -87,7 +87,7 @@ public class YouTubeTitleTests
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
         Assert.Equal(
-            "Hero gameplay - Xal'atath - Volskaya Foundry - Storm League - Diamond - 65550001",
+            "Xal'atath gameplay - Volskaya Foundry - Storm League - Diamond - 65550001",
             entry.Title
         );
         Assert.DoesNotContain("Ft.", entry.Title, StringComparison.Ordinal);
@@ -111,7 +111,7 @@ public class YouTubeTitleTests
         YouTubeEntry entry = YouTubeEntryBuilder.Create(loaded, new YouTubeSettings());
 
         Assert.Equal(
-            "Hero gameplay - Illidan - Volskaya Foundry - Storm League - Diamond - 65550001",
+            "Illidan gameplay - Volskaya Foundry - Storm League - Diamond - 65550001",
             entry.Title
         );
         Assert.Contains("Featuring: Xal'atath", entry.DescriptionLines);
@@ -136,7 +136,7 @@ public class YouTubeTitleTests
         );
 
         Assert.Equal(
-            "Hero gameplay - Illidan - Dragon Shire - Storm League - Diamond - 7",
+            "Illidan gameplay - Dragon Shire - Storm League - Diamond - 7",
             metadata.Title
         );
         Assert.DoesNotContain("ViewerZZ", metadata.Title, StringComparison.Ordinal);
@@ -148,7 +148,7 @@ public class YouTubeTitleTests
     {
         var input = new FullMatchMetadataInput
         {
-            ReplayId = 65550001,
+            ReplayId = 1065550001,
             Map = "Tomb of the Spider Queen",
             GameMode = "Storm League",
             Rank = "Grandmaster",

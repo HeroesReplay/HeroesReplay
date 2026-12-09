@@ -133,7 +133,7 @@ public sealed class FullMatchMetadata
     public string Highlight { get; init; }
 
     /// <summary>
-    /// The description's first line (#601): <c>Match spectate: …</c> or <c>Hero gameplay: …</c>.
+    /// The description's first line (#601): <c>Match spectate: …</c> or <c>Li-Ming gameplay: …</c>.
     /// It is also <see cref="DescriptionLines"/>' first entry.
     /// </summary>
     public string ModeLine { get; init; }
@@ -147,7 +147,7 @@ public sealed class FullMatchMetadata
 
 public static class FullMatchMetadataBuilder
 {
-    public const string TemplateVersion = "13";
+    public const string TemplateVersion = "14";
     public const int TitleMaxCharacters = 100;
     public const int DescriptionMaxCharacters = 5000;
     public const int TagMaxCharacters = 30;
@@ -540,7 +540,7 @@ public static class FullMatchMetadataBuilder
         string.IsNullOrWhiteSpace(gameplayHero)
             ? MatchSpectateTitle.Mode
                 + ": the camera follows the action across all ten heroes, not one player."
-            : HeroGameplayTitle.Mode
+            : HeroGameplayTitle.Lead(gameplayHero)
                 + ": the camera follows "
                 + gameplayHero.Trim()
                 + " for the whole match, and shows the rest of the game only while "
