@@ -29,7 +29,7 @@ public class HighlightPickerTests
             HighlightKind.CoreRace,
             Pick(HighlightFixtures.Insights(coreRace: true, comeback: true)).Kind
         );
-        Assert.Equal("Insane comeback", Pick(HighlightFixtures.Insights(comeback: true)).Text);
+        Assert.Equal(HighlightKind.Comeback, Pick(HighlightFixtures.Insights(comeback: true)).Kind);
         Assert.Equal(
             "Valla pentakill",
             HighlightPicker

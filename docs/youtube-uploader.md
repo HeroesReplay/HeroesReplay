@@ -436,7 +436,7 @@ With `YouTube:Titles:Highlights:Enabled` (on in dev and prod, off in the base fi
 - It writes them next to the recording as `insights.json`.
 - A failure is logged, and the entry is written without highlights.
 
-**Title layout.** The hook follows the heroes of a match spectate title (above): `Match spectate - Valla, Muradin & Orphea - Insane comeback - Garden of Terror - Master - 65581797`.
+**Title layout.** The hook follows the heroes of a match spectate title (above): `Match spectate - Valla, Muradin & Orphea - Down but not out - Garden of Terror - Master - 65581797`.
 
 - **Which highlights may be the hook (#601).** A kind about no one hero: `CoreRace`, `Comeback`, `JuicePirates`, the three counted from the replay and the camera timeline (#606: `LongGame`, `KillFest`, `SoloLaneDuel`), and `SoloLane` when both solo laners are known (`Solo lane Chen vs Thrall`). On 176 Storm League replays about four titles in ten carry a hook; the rest name their heroes only. `Pentakill` and `TripleKill` only for a hero the title already names for their screen time. The other kinds in the table below (`Award`, `DeathlessCarry`, `KillLeader`, `ObjectiveStandout`, `Mvp`, `MostFollowed`, and `SoloLane` for one team) are about one hero's performance: they are never a match spectate's hook, and are the description's `Highlights:` line and the tags only. A hero gameplay title says the same facts about its own hero through its own wordings.
 - **Too long.** The hook's shorter wordings are tried (without the build) before the third hero goes, and the hook goes before the rank.
@@ -449,7 +449,7 @@ With `YouTube:Titles:Highlights:Enabled` (on in dev and prod, off in the base fi
 | --- | --- | --- | --- |
 | `Pentakill` | `Valla pentakill` | One hero's own pentakill (#369 rules) | rare |
 | `CoreRace` | `Core race finish` | Both teams lost keeps, and 2+ heroes of the team whose core fell were at the other core in the last 60 s. Core health is not in the replay | 1% |
-| `Comeback` | `Insane comeback` | The team whose core survived lost 3+ more towers, forts and keeps, or was 3+ levels behind at some point | 4% |
+| `Comeback` | `Crazy comeback`, `Where was the turning point?`, `Comeback from 4 buildings down` | The team whose core survived lost 3+ more towers, forts and keeps, or was 3+ levels behind at some point. `ComebackTitle` holds the wordings: synonyms, questions about the turning point, and the counted deficit when it is 3 or more. The replay id picks one, and a long title falls back to a shorter wording after it, then `Comeback`. No wording names a team or a hero: the hero who drove a comeback is on the team that won | 4% |
 | `DeathlessCarry` | `Deathless Teleport Li-Ming 12/0/9` | 0 deaths, 8+ kills | 11% |
 | `KillLeader` | `Valla 14/1/6` | 10+ kills, at most 1 death | 8% |
 | `SoloLane` | `Solo lane Chen vs Thrall` | Each team's one side-lane soaker from gates open to the first level 10, at High confidence only: the other team's soaker was in the same lane | 32% of teams |
