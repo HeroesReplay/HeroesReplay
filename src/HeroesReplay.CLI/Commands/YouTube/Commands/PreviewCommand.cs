@@ -54,7 +54,7 @@ public class PreviewCommand : Command
         var focusOption = new Option<string>("--focus")
         {
             Description =
-                "Preview the replay as a hero gameplay video, the cycle's focus pick (#433), following this player (Name#1234): the 'Hero gameplay - ...' title, the 'Hero focus:' line and the focus tags. Without it the replay is previewed as a match spectate.",
+                "Preview the replay as a hero gameplay video, the cycle's focus pick (#433), following this player (Name#1234): the 'Li-Ming gameplay - ...' title, the 'Hero focus:' line and the focus tags. Without it the replay is previewed as a match spectate.",
         };
         Options.Add(replayOption);
         Options.Add(configuredOption);

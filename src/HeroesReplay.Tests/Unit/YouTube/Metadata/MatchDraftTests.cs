@@ -150,7 +150,7 @@ public class MatchDraftTests
         Assert.Contains("Draft: Blue double bruiser, Red dive", metadata.DescriptionLines);
         Assert.Contains("Dive", metadata.Tags);
         Assert.Contains("Heroes of the Storm", metadata.Tags);
-        Assert.Equal("13", metadata.TemplateVersion);
+        Assert.Equal("14", metadata.TemplateVersion);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class MatchDraftTests
         );
 
         Assert.Equal(
-            "Hero gameplay - The Lost Vikings - Tomb of the Spider Queen - Storm League - Grandmaster - 65550001",
+            "The Lost Vikings gameplay - Tomb of the Spider Queen - Storm League - Grandmaster - 65550001",
             metadata.Title
         );
         Assert.Contains(

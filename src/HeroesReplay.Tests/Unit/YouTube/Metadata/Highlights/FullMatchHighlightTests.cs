@@ -57,7 +57,7 @@ public class FullMatchHighlightTests
         Assert.Contains("Teleport Li-Ming", metadata.Tags);
         Assert.Contains("Match spectate", metadata.Tags);
         Assert.Contains("Muradin", metadata.Tags);
-        Assert.Equal("13", metadata.TemplateVersion);
+        Assert.Equal("14", metadata.TemplateVersion);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class FullMatchHighlightTests
         );
 
         // Orphea is the MVP at 7/1/5: the MVP wordings, whichever the replay id picks.
-        Assert.StartsWith("Hero gameplay - ", request.Title);
+        Assert.StartsWith("Orphea gameplay - ", request.Title);
         Assert.Contains("Orphea", request.Title, StringComparison.Ordinal);
         Assert.Contains("MVP", request.Title, StringComparison.Ordinal);
         Assert.Contains("7/1/5", request.Title, StringComparison.Ordinal);
@@ -160,7 +160,7 @@ public class FullMatchHighlightTests
         Assert.DoesNotContain("Valla", request.Title, StringComparison.Ordinal);
         Assert.Null(request.Highlight);
         Assert.StartsWith(
-            "Hero gameplay: the camera follows Orphea ",
+            "Orphea gameplay: the camera follows Orphea ",
             request.DescriptionLines[0],
             StringComparison.Ordinal
         );

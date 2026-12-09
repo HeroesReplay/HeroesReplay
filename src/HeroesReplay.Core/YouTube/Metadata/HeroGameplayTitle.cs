@@ -8,8 +8,9 @@ namespace HeroesReplay.Core.YouTube.Metadata;
 /// <summary>
 /// The title of a hero gameplay video (#601), where the camera follows one hero for the whole
 /// match (the cycle's focus pick, #433, or a viewer request that named a player):
-/// <c>Hero gameplay - Unkillable Teleport Li-Ming: 12/0/9 - [new skin] - Alterac Pass - Storm
-/// League - Diamond - [draft note] - ReplayId</c>.
+/// <c>Li-Ming gameplay - Unkillable Teleport: 12/0/9 - [new skin] - Alterac Pass - Storm League -
+/// Diamond - [draft note] - ReplayId</c>. The title opens with the hero's name, so no wording
+/// names the hero again.
 /// <para>
 /// The hook is picked from <see cref="Lines"/>. Lines have tiers: the strongest fact the player's
 /// score screen proves wins (<see cref="Facts"/>), and among that tier's lines the replay id picks
@@ -18,7 +19,7 @@ namespace HeroesReplay.Core.YouTube.Metadata;
 /// deaths, "dominates" needs many kills and at most one death.
 /// </para>
 /// <para>
-/// A significant guide build is named with the hero (<c>Teleport Li-Ming</c>). Over the limit the
+/// A significant guide build is named in the wording (<c>Unkillable Teleport</c>). Over the limit the
 /// draft note goes first, then the mode while a rank stays; then another wording of the same
 /// fact, then the build, then a weaker fact's wording, then the skin, and last the score and the
 /// rank.
@@ -26,10 +27,37 @@ namespace HeroesReplay.Core.YouTube.Metadata;
 /// </summary>
 public static class HeroGameplayTitle
 {
+    /// <summary>
+    /// The kind of video: the playlist, the tag and the views report's name for it. The title and
+    /// the description name the hero instead (<see cref="Lead"/>).
+    /// </summary>
     public const string Mode = "Hero gameplay";
 
+    /// <summary>The title's first part, and the video tag people search by: <c>Li-Ming gameplay</c>.</summary>
+    public static string Lead(string hero) => hero.Trim() + " gameplay";
+
     /// <summary>The video tag people search by: <c>Li-Ming gameplay</c>.</summary>
-    public static string Tag(string hero) => hero.Trim() + " gameplay";
+    public static string Tag(string hero) => Lead(hero);
+
+    /// <summary>
+    /// The build's short name from its label (<c>Teleport</c> from <c>Teleport Li-Ming</c>), or
+    /// null when the label is the hero alone or names no build.
+    /// </summary>
+    internal static string BuildOf(string label, string hero)
+    {
+        if (string.IsNullOrWhiteSpace(label) || string.IsNullOrWhiteSpace(hero))
+        {
+            return null;
+        }
+
+        string text = label.Trim();
+        string suffix = " " + hero.Trim();
+        return text.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            ? text.Substring(0, text.Length - suffix.Length).Trim() is { Length: > 0 } build
+                ? build
+                : null
+            : null;
+    }
 
     public static string Compose(
         int maxLength,
@@ -48,11 +76,9 @@ public static class HeroGameplayTitle
         }
 
         string hero = facts.Hero.Trim();
-        string[] names = new[] { facts.Label, hero }
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name.Trim())
-            .Distinct()
-            .ToArray();
+        string lead = Lead(hero);
+        string build = BuildOf(facts.Label, hero);
+        string[] builds = build == null ? new string[] { null } : new[] { build, null };
         (IReadOnlyList<Line> pool, IReadOnlyList<Line> weaker) = Order(facts, replayId);
 
         // A new skin is rare, so a title keeps it while any wording with the score fits beside
@@ -63,7 +89,7 @@ public static class HeroGameplayTitle
         {
             foreach (IReadOnlyList<Line> lines in new[] { pool, weaker })
             {
-                foreach (string name in names)
+                foreach (string name in builds)
                 {
                     foreach (Line line in lines)
                     {
@@ -78,6 +104,7 @@ public static class HeroGameplayTitle
 
                         foreach (
                             string title in Ladder(
+                                lead,
                                 hook,
                                 keepSkin ? skin : null,
                                 map,
@@ -101,10 +128,10 @@ public static class HeroGameplayTitle
         foreach (
             string title in new[]
             {
-                Join(Mode, hero, map, mode, rank, replayId),
-                Join(Mode, hero, map, mode, replayId),
-                Join(Mode, hero, map, replayId),
-                Join(Mode, hero, replayId),
+                Join(lead, map, mode, rank, replayId),
+                Join(lead, map, mode, replayId),
+                Join(lead, map, replayId),
+                Join(lead, replayId),
             }
         )
         {
@@ -157,6 +184,7 @@ public static class HeroGameplayTitle
 
     /// <summary>One hook: the draft note goes, then the mode while a rank stays.</summary>
     private static IEnumerable<string> Ladder(
+        string lead,
         string hook,
         string skin,
         string map,
@@ -166,11 +194,11 @@ public static class HeroGameplayTitle
         string replayId
     )
     {
-        yield return Join(Mode, hook, skin, map, mode, rank, draft, replayId);
-        yield return Join(Mode, hook, skin, map, mode, rank, replayId);
+        yield return Join(lead, hook, skin, map, mode, rank, draft, replayId);
+        yield return Join(lead, hook, skin, map, mode, rank, replayId);
         if (!string.IsNullOrWhiteSpace(rank))
         {
-            yield return Join(Mode, hook, skin, map, rank, replayId);
+            yield return Join(lead, hook, skin, map, rank, replayId);
         }
     }
 
@@ -299,7 +327,8 @@ public static class HeroGameplayTitle
 
     /// <summary>
     /// One wording. <see cref="Tier"/> 0 is the strongest fact. <see cref="Text"/> takes the facts
-    /// and the name to write: the hero with its build, or the hero alone.
+    /// and the build's short name (<c>Teleport</c>), or null to write it without a build. The title
+    /// already opens with the hero, so a wording never names the hero.
     /// </summary>
     public sealed class Line
     {
@@ -336,6 +365,12 @@ public static class HeroGameplayTitle
 
     public static readonly IReadOnlyList<Line> Lines = BuildLines();
 
+    /// <summary><c>Teleport </c> before a noun, or nothing without a build.</summary>
+    private static string Pre(string build) => build == null ? string.Empty : build + " ";
+
+    /// <summary><c> Teleport</c> after a word, or nothing without a build.</summary>
+    private static string Post(string build) => build == null ? string.Empty : " " + build;
+
     private static List<Line> BuildLines()
     {
         var lines = new List<Line>();
@@ -351,196 +386,196 @@ public static class HeroGameplayTitle
         Add(
             PentakillTier,
             f => f.HasScore && f.Pentakills > 0,
-            (f, n) => $"{n} PENTAKILL game: {f.Score}",
-            (f, n) => $"Pentakill {n}: {f.Score}",
-            (f, n) => $"{n} gets the pentakill: {f.Score}",
-            (f, n) => $"Five down for {n}: pentakill game, {f.Score}",
-            (f, n) => $"{n} lands a pentakill: {f.Score}",
-            (f, n) => $"MEGA KILL! {n} pentakill game, {f.Score}",
-            (f, n) => $"The pentakill game: {n}, {f.Score}",
-            (f, n) => $"{n} takes all five: pentakill, {f.Score}"
+            (f, b) => $"{Pre(b)}PENTAKILL game: {f.Score}",
+            (f, b) => $"Pentakill{Post(b)}: {f.Score}",
+            (f, b) => $"Gets the pentakill: {f.Score}",
+            (f, b) => $"Five down: pentakill game, {f.Score}",
+            (f, b) => $"Lands a pentakill: {f.Score}",
+            (f, b) => $"MEGA KILL! {Pre(b)}pentakill game, {f.Score}",
+            (f, b) => $"The pentakill game: {f.Score}",
+            (f, b) => $"Takes all five: pentakill, {f.Score}"
         );
 
         // No deaths and many kills.
         Add(
             DeathlessCarryTier,
             f => f.DeathlessCarry,
-            (f, n) => $"Unkillable {n}: {f.Score}",
-            (f, n) => $"Deathless {n} dominates: {f.Score}",
-            (f, n) => $"{n} can't be killed: {f.Score}",
-            (f, n) => $"Flawless {n}: {f.Score}",
-            (f, n) => $"Untouchable {n}: {f.Score}",
-            (f, n) => $"{n} runs the game deathless: {f.Score}",
-            (f, n) => $"Zero deaths, {f.Kills} kills: {n}",
-            (f, n) => $"{n} dominates without dying: {f.Score}",
-            (f, n) => $"Nobody kills this {n}: {f.Score}",
-            (f, n) => $"{n} takes over and never dies: {f.Score}",
-            (f, n) => $"{f.Kills} kills, no deaths: {n} dominates",
-            (f, n) => $"{n} goes deathless: {f.Score}"
+            (f, b) => $"Unkillable{Post(b)}: {f.Score}",
+            (f, b) => $"Deathless and dominant: {f.Score}",
+            (f, b) => $"Can't be killed: {f.Score}",
+            (f, b) => $"Flawless{Post(b)}: {f.Score}",
+            (f, b) => $"Untouchable{Post(b)}: {f.Score}",
+            (f, b) => $"Runs the game deathless: {f.Score}",
+            (f, b) => $"Zero deaths, {f.Kills} kills",
+            (f, b) => $"Dominates without dying: {f.Score}",
+            (f, b) => $"Nobody gets the kill: {f.Score}",
+            (f, b) => $"Takes over and never dies: {f.Score}",
+            (f, b) => $"{f.Kills} kills, no deaths: total domination",
+            (f, b) => $"Goes deathless: {f.Score}"
         );
         Add(
             DeathlessCarryTier,
             f => f.DeathlessCarry && f.Mvp,
-            (f, n) => $"Deathless MVP {n}: {f.Score}",
-            (f, n) => $"Unkillable MVP {n}: {f.Score}",
-            (f, n) => $"MVP {n} never dies: {f.Score}"
+            (f, b) => $"Deathless {Pre(b)}MVP: {f.Score}",
+            (f, b) => $"Unkillable {Pre(b)}MVP: {f.Score}",
+            (f, b) => $"MVP who never dies: {f.Score}"
         );
 
         // Many kills and at most one death.
         Add(
             DominantTier,
             f => f.Dominant,
-            (f, n) => $"{n} dominates: {f.Score}",
-            (f, n) => $"{n} takes over: {f.Score}",
-            (f, n) => $"{n} on a rampage: {f.Score}",
-            (f, n) => $"Unstoppable {n}: {f.Score}",
-            (f, n) => $"{n} runs riot: {f.Score}",
-            (f, n) => $"{n} goes off: {f.Score}",
-            (f, n) => $"{n} pops off: {f.Score}",
-            (f, n) => $"Dominant {n}: {f.Score}",
-            (f, n) => $"{n} in total control: {f.Score}",
-            (f, n) => $"{f.Kills} kills, {f.DeathCount}: {n} dominates",
-            (f, n) => $"{n} owns the lobby: {f.Score}",
-            (f, n) => $"Monster game from {n}: {f.Score}"
+            (f, b) => $"Dominates: {f.Score}",
+            (f, b) => $"Takes over: {f.Score}",
+            (f, b) => $"On a rampage: {f.Score}",
+            (f, b) => $"Unstoppable{Post(b)}: {f.Score}",
+            (f, b) => $"Runs riot: {f.Score}",
+            (f, b) => $"Goes off: {f.Score}",
+            (f, b) => $"Pops off: {f.Score}",
+            (f, b) => $"Dominant {Pre(b)}game: {f.Score}",
+            (f, b) => $"In total control: {f.Score}",
+            (f, b) => $"{f.Kills} kills, {f.DeathCount}: dominates",
+            (f, b) => $"Owns the lobby: {f.Score}",
+            (f, b) => $"Monster {Pre(b)}game: {f.Score}"
         );
         Add(
             DominantTier,
             f => f.Dominant && f.Mvp,
-            (f, n) => $"MVP {n} dominates: {f.Score}",
-            (f, n) => $"Dominant MVP {n}: {f.Score}"
+            (f, b) => $"The MVP dominates: {f.Score}",
+            (f, b) => $"Dominant {Pre(b)}MVP: {f.Score}"
         );
 
         // Repeated triple kills (one alone is never titled, #512).
         Add(
             TripleKillTier,
             f => f.HasScore && f.TripleKills > 1,
-            (f, n) => $"{n} lands {f.TripleKills} triple kills: {f.Score}",
-            (f, n) => $"{f.TripleKills} triple kills for {n}: {f.Score}",
-            (f, n) => $"{n} with {f.TripleKills} triple kills: {f.Score}",
-            (f, n) => $"Triple kill, again: {n} lands {f.TripleKills}, {f.Score}",
-            (f, n) => $"{n} keeps landing triple kills: {f.TripleKills} of them"
+            (f, b) => $"Lands {f.TripleKills} triple kills: {f.Score}",
+            (f, b) => $"{f.TripleKills} triple kills in one game: {f.Score}",
+            (f, b) => $"Triple kill after triple kill: {f.Score}",
+            (f, b) => $"Triple kill, again: {f.TripleKills} of them, {f.Score}",
+            (f, b) => $"Keeps landing triple kills: {f.TripleKills} of them"
         );
 
         // The game's own MVP award.
         Add(
             MvpTier,
             f => f.HasScore && f.Mvp,
-            (f, n) => $"MVP {n}: {f.Score}",
-            (f, n) => $"{n} earns MVP: {f.Score}",
-            (f, n) => $"MVP game from {n}: {f.Score}",
-            (f, n) => $"MVP performance: {n}, {f.Score}",
-            (f, n) => $"{n} takes MVP: {f.Score}",
-            (f, n) => $"The MVP: {n}, {f.Score}",
-            (f, n) => $"{n}, the game's MVP: {f.Score}",
-            (f, n) => $"{n} with the MVP game: {f.Score}",
-            (f, n) => $"Match MVP {n}: {f.Score}",
-            (f, n) => $"How to earn MVP on {n}: {f.Score}"
+            (f, b) => $"{Pre(b)}MVP: {f.Score}",
+            (f, b) => $"Earns MVP: {f.Score}",
+            (f, b) => $"MVP game: {f.Score}",
+            (f, b) => $"MVP performance: {f.Score}",
+            (f, b) => $"Takes MVP: {f.Score}",
+            (f, b) => $"The MVP: {f.Score}",
+            (f, b) => $"The game's MVP: {f.Score}",
+            (f, b) => $"The {Pre(b)}MVP game: {f.Score}",
+            (f, b) => $"Match MVP: {f.Score}",
+            (f, b) => $"How to earn MVP: {f.Score}"
         );
 
         // A standout award with its count, or the map objective's standout.
         Add(
             FeatTier,
             f => f.HasScore && !string.IsNullOrWhiteSpace(f.Feat),
-            (f, n) => $"{n} with {f.Feat}: {f.Score}",
-            (f, n) => $"{f.FeatLead} for {n}: {f.Score}",
-            (f, n) => $"{n}: {f.Feat}, {f.Score}",
-            (f, n) => $"{f.FeatLead}: {n}, {f.Score}"
+            (f, b) => $"With {f.Feat}: {f.Score}",
+            (f, b) => $"{f.FeatLead}: {f.Score}",
+            (f, b) => $"{f.FeatLead} in one game: {f.Score}",
+            (f, b) => $"Earns {f.Feat}: {f.Score}"
         );
         Add(
             FeatTier,
             f => f.HasScore && !string.IsNullOrWhiteSpace(f.Objective),
-            (f, n) => $"{n} owns the objective: {f.Objective}",
-            (f, n) => $"{n} with {f.Objective}",
-            (f, n) => $"{f.Objective}: {n}, {f.Score}",
-            (f, n) => $"Objective monster {n}: {f.Objective}"
+            (f, b) => $"Owns the objective: {f.Objective}",
+            (f, b) => $"With {f.Objective}",
+            (f, b) => $"{f.Objective}: {f.Score}",
+            (f, b) => $"Objective monster: {f.Objective}"
         );
 
         // No deaths, with fewer kills than a carry.
         Add(
             DeathlessTier,
             f => f.Deathless,
-            (f, n) => $"Deathless {n}: {f.Score}",
-            (f, n) => $"{n} never dies: {f.Score}",
-            (f, n) => $"No deaths for {n}: {f.Score}",
-            (f, n) => $"{n} stays alive all game: {f.Score}",
-            (f, n) => $"Zero deaths: {n}, {f.Score}",
-            (f, n) => $"{n} without a single death: {f.Score}",
-            (f, n) => $"Can't catch this {n}: {f.Score}",
-            (f, n) => $"Untouched {n}: {f.Score}",
-            (f, n) => $"{n} refuses to die: {f.Score}",
-            (f, n) => $"A clean sheet for {n}: {f.Score}"
+            (f, b) => $"Deathless{Post(b)}: {f.Score}",
+            (f, b) => $"Never dies: {f.Score}",
+            (f, b) => $"No deaths: {f.Score}",
+            (f, b) => $"Stays alive all game: {f.Score}",
+            (f, b) => $"Zero deaths all game: {f.Score}",
+            (f, b) => $"Without a single death: {f.Score}",
+            (f, b) => $"Can't be caught: {f.Score}",
+            (f, b) => $"Untouched{Post(b)}: {f.Score}",
+            (f, b) => $"Refuses to die: {f.Score}",
+            (f, b) => $"A clean sheet: {f.Score}"
         );
 
         // Many kills.
         Add(
             KillsTier,
             f => f.ManyKills,
-            (f, n) => $"{n} racks up {f.Kills} kills: {f.Score}",
-            (f, n) => $"{f.Kills}-kill {n}: {f.Score}",
-            (f, n) => $"{f.Kills} kills for {n}: {f.Score}",
-            (f, n) => $"{n} on the hunt: {f.Score}",
-            (f, n) => $"{n} feasts: {f.Score}",
-            (f, n) => $"{n} piles up {f.Kills} kills",
-            (f, n) => $"Kill after kill for {n}: {f.Score}",
-            (f, n) => $"{n} collects {f.Kills} kills: {f.Score}"
+            (f, b) => $"Racks up {f.Kills} kills: {f.Score}",
+            (f, b) => $"{f.Kills}-kill {Pre(b)}game: {f.Score}",
+            (f, b) => $"{f.Kills} kills: {f.Score}",
+            (f, b) => $"On the hunt: {f.Score}",
+            (f, b) => $"Feasts: {f.Score}",
+            (f, b) => $"Piles up {f.Kills} kills",
+            (f, b) => $"Kill after kill: {f.Score}",
+            (f, b) => $"Collects {f.Kills} kills: {f.Score}"
         );
 
         // Many assists and few deaths: the tanks' and healers' good games.
         Add(
             AssistsTier,
             f => f.ManyAssists,
-            (f, n) => $"{n} in every fight: {f.Score}",
-            (f, n) => $"{f.Assists} assists: {n} is everywhere",
-            (f, n) => $"{n} has a hand in {f.Takedowns} kills: {f.Score}",
-            (f, n) => $"{n} everywhere at once: {f.Score}",
-            (f, n) => $"{f.Takedowns} takedowns for {n}: {f.Score}",
-            (f, n) => $"Team player {n}: {f.Score}",
-            (f, n) => $"{n} holds the team together: {f.Score}",
-            (f, n) => $"Always there: {n}, {f.Score}"
+            (f, b) => $"In every fight: {f.Score}",
+            (f, b) => $"{f.Assists} assists: always in the fight",
+            (f, b) => $"A hand in {f.Takedowns} kills: {f.Score}",
+            (f, b) => $"Everywhere at once: {f.Score}",
+            (f, b) => $"{f.Takedowns} takedowns: {f.Score}",
+            (f, b) => $"Team player: {f.Score}",
+            (f, b) => $"Holds the team together: {f.Score}",
+            (f, b) => $"Always there: {f.Score}"
         );
 
         // A large share of the team's hero damage.
         Add(
             DamageTier,
             f => f.HeavyDamage,
-            (f, n) => $"{n} deals {f.DamagePercent} of the team's hero damage",
-            (f, n) => $"{f.DamagePercent} of the team's damage: {n}, {f.Score}",
-            (f, n) => $"Damage machine {n}: {f.Score}",
-            (f, n) => $"{n} pours on the damage: {f.Score}",
-            (f, n) => $"{n} tops the damage: {f.DamagePercent} of the team's",
-            (f, n) => $"{n} carries the damage: {f.Score}"
+            (f, b) => $"Deals {f.DamagePercent} of the team's hero damage",
+            (f, b) => $"{f.DamagePercent} of the team's damage: {f.Score}",
+            (f, b) => $"Damage machine{Post(b)}: {f.Score}",
+            (f, b) => $"Pours on the damage: {f.Score}",
+            (f, b) => $"Tops the damage: {f.DamagePercent} of the team's",
+            (f, b) => $"Carries the damage: {f.Score}"
         );
 
         // A good ratio of kills and assists to deaths.
         Add(
             StrongTier,
             f => f.Strong,
-            (f, n) => $"{n} in control: {f.Score}",
-            (f, n) => $"Clean {n} game: {f.Score}",
-            (f, n) => $"{n} clinic: {f.Score}",
-            (f, n) => $"{n} masterclass: {f.Score}",
-            (f, n) => $"Strong {n} game: {f.Score}",
-            (f, n) => $"{n} in command: {f.Score}",
-            (f, n) => $"{n} shows how it's done: {f.Score}",
-            (f, n) => $"Sharp {n}: {f.Score}",
-            (f, n) => $"Textbook {n}: {f.Score}",
-            (f, n) => $"{n} in fine form: {f.Score}",
-            (f, n) => $"Smooth {n} game: {f.Score}",
-            (f, n) => $"{n} makes it look easy: {f.Score}"
+            (f, b) => $"In control: {f.Score}",
+            (f, b) => $"Clean {Pre(b)}game: {f.Score}",
+            (f, b) => $"A {Pre(b)}clinic: {f.Score}",
+            (f, b) => $"A {Pre(b)}masterclass: {f.Score}",
+            (f, b) => $"Strong {Pre(b)}game: {f.Score}",
+            (f, b) => $"In command: {f.Score}",
+            (f, b) => $"Shows how it's done: {f.Score}",
+            (f, b) => $"Sharp{Post(b)}: {f.Score}",
+            (f, b) => $"Textbook {Pre(b)}game: {f.Score}",
+            (f, b) => $"In fine form: {f.Score}",
+            (f, b) => $"Smooth {Pre(b)}game: {f.Score}",
+            (f, b) => $"Makes it look easy: {f.Score}"
         );
 
         // Any game with a score.
         Add(
             PlainTier,
             f => f.HasScore,
-            (f, n) => $"{n} {f.Score}",
-            (f, n) => $"{n}: {f.Score}",
-            (f, n) => $"{n} in action: {f.Score}",
-            (f, n) => $"A game of {n}: {f.Score}",
-            (f, n) => $"{n} from start to finish: {f.Score}",
-            (f, n) => $"Watch {n}: {f.Score}",
-            (f, n) => $"{n} all game long: {f.Score}",
-            (f, n) => $"Every minute of {n}: {f.Score}"
+            (f, b) => b == null ? f.Score : $"{b} build: {f.Score}",
+            (f, b) => $"In action: {f.Score}",
+            (f, b) => $"Start to finish: {f.Score}",
+            (f, b) => $"Watch and learn: {f.Score}",
+            (f, b) => $"All game long: {f.Score}",
+            (f, b) => $"Every minute: {f.Score}",
+            (f, b) => $"The whole match: {f.Score}",
+            (f, b) => $"One game, one hero: {f.Score}"
         );
 
         // How much the player has played the hero. The hero level is the replay's own; the games
@@ -548,30 +583,31 @@ public static class HeroGameplayTitle
         Add(
             ExpertTier,
             f => f.HasScore && f.HeroLevel != null,
-            (f, n) => $"Level {f.HeroLevel} {n}: {f.Score}",
-            (f, n) => $"Hero level {f.HeroLevel} {n}: {f.Score}",
-            (f, n) => $"{n} at hero level {f.HeroLevel}: {f.Score}",
-            (f, n) => $"A level {f.HeroLevel} {n} at work: {f.Score}",
-            (f, n) => $"What a level {f.HeroLevel} {n} looks like: {f.Score}",
-            (f, n) => $"Veteran {n}, hero level {f.HeroLevel}: {f.Score}"
+            (f, b) => $"Level {f.HeroLevel}: {f.Score}",
+            (f, b) => $"Hero level {f.HeroLevel}{Post(b)}: {f.Score}",
+            (f, b) => $"At hero level {f.HeroLevel}: {f.Score}",
+            (f, b) => $"A level {f.HeroLevel} player at work: {f.Score}",
+            (f, b) => $"What level {f.HeroLevel} looks like: {f.Score}",
+            (f, b) => $"Veteran, hero level {f.HeroLevel}: {f.Score}"
         );
         Add(
             ExpertTier,
             f => f.HasScore && f.CareerGames > 0,
-            (f, n) => $"{f.CareerGames}-game {n} main: {f.Score}",
-            (f, n) => $"{f.CareerGames} games of {n}: {f.Score}",
-            (f, n) => $"{n} specialist, {f.CareerGames} games in: {f.Score}",
-            (f, n) => $"{f.CareerGames} games deep on {n}: {f.Score}"
+            (f, b) => $"{f.CareerGames}-game main: {f.Score}",
+            (f, b) => $"{f.CareerGames} games in: {f.Score}",
+            (f, b) => $"Specialist, {f.CareerGames} games in: {f.Score}",
+            (f, b) => $"{f.CareerGames} games deep: {f.Score}"
         );
         Add(
             ExpertTier,
             f => f.HasScore && f.OneTrick,
-            (f, n) => $"{n} one-trick: {f.Score}",
-            (f, n) => $"The {n} one-trick: {f.Score}",
-            (f, n) => $"{n} or nothing: {f.Score}"
+            (f, b) => $"One-trick: {f.Score}",
+            (f, b) => $"The one-trick: {f.Score}",
+            (f, b) => $"Plays nothing else: {f.Score}"
         );
 
-        Add(BareTier, _ => true, (_, n) => n);
+        // No score: the build alone, else the title is the hero's gameplay with the map.
+        Add(BareTier, _ => true, (_, b) => b == null ? null : b + " build");
         return lines;
     }
 }
