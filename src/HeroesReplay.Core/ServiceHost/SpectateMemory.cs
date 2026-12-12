@@ -85,7 +85,7 @@ public sealed record SpectateMemoryVerdict
 /// Spectate's private bytes at each replay session end, and whether they are above the ceiling
 /// or rising session after session (#399). Each parsed replay outlives its session, so it reaches
 /// gen2, and the workstation GC can go more than one session without a gen2 collection: on
-/// ASA-SERVER on 2026-10-09 private bytes went 597 to 913 MB across a session with no gen2
+/// TOWER-DEV on 2026-10-09 private bytes went 597 to 913 MB across a session with no gen2
 /// collection while the live heap stayed about 350 MB. So a session end counts toward a run only
 /// when a gen2 collection ran since the last one, and a counted drop starts the run over.
 /// </summary>

@@ -41,7 +41,7 @@ public sealed record ObsLiveSwapResult(
 /// collection file when it switches to it, and saves the collection it leaves. So the new layout
 /// is written to a spare collection, OBS switches to it, the main file (no longer active) is
 /// rewritten, and OBS switches back to the main name. The stream and the recording stay
-/// connected across both switches (ASA-SERVER, OBS 32.2.2).
+/// connected across both switches (TOWER-DEV, OBS 32.2.2).
 /// </summary>
 public static class ObsLiveCollectionSwap
 {

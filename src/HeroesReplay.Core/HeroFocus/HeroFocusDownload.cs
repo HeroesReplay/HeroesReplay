@@ -14,7 +14,7 @@ namespace HeroesReplay.Core.HeroFocus;
 /// The download role's focus work (#433), beside the download loop and never holding it back:
 /// every <c>Focus:RefreshInterval</c>, the focus cards of new waiting replays, a few Heroes Profile
 /// records for the waiting cards, and the privacy feed when it is due. A failed step is logged and
-/// the next one runs on time. Measured on ASA-SERVER (2026-10-16): a cold record waits about 10 s
+/// the next one runs on time. Measured on TOWER-DEV (2026-10-16): a cold record waits about 10 s
 /// for Heroes Profile's job, so 10 records take about 2 minutes, and the cards are built first.
 /// </summary>
 public sealed class HeroFocusDownload

@@ -11,7 +11,7 @@ namespace HeroesReplay.Tests.Unit.Configuration;
 public class DevSettingsTests
 {
     [Fact]
-    public void DevOverlay_UsesAsaServerPathsAndPrintWindow()
+    public void DevOverlay_UsesTowerDevPathsAndPrintWindow()
     {
         string basePath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
         string devPath = Path.Combine(AppContext.BaseDirectory, "appsettings.dev.json");

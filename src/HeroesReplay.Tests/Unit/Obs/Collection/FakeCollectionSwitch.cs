@@ -7,7 +7,7 @@ using HeroesReplay.Core.Obs.Collection;
 namespace HeroesReplay.Tests.Unit.Obs.Collection;
 
 /// <summary>
-/// OBS as measured on ASA-SERVER: it lists the collections it started with or created, saves
+/// OBS as measured on TOWER-DEV: it lists the collections it started with or created, saves
 /// the active one to its file when it switches away, and reads the next one from its file.
 /// </summary>
 internal sealed class FakeCollectionSwitch : IObsCollectionSwitch, IDisposable

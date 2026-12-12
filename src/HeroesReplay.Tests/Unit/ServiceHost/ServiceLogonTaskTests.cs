@@ -49,7 +49,7 @@ public class ServiceLogonTaskTests
         XElement exec = XDocument
             .Parse(
                 ServiceLogonTask.Xml(
-                    @"ASA-SERVER\admin",
+                    @"TOWER-DEV\admin",
                     @"C:\heroesreplay\e2e\app\heroesreplay.exe",
                     "dev",
                     "download,youtube"

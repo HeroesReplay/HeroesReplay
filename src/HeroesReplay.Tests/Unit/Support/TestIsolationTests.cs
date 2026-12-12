@@ -8,7 +8,7 @@ using Xunit;
 namespace HeroesReplay.Tests.Unit.Support;
 
 /// <summary>
-/// #331: unit tests run in parallel worktrees on one machine, and on ASA-SERVER next to a
+/// #331: unit tests run in parallel worktrees on one machine, and on TOWER-DEV next to a
 /// running stack. They failed when they shared machine state. These scans fail on the patterns
 /// that did it, so a new test cannot bring one back.
 /// </summary>

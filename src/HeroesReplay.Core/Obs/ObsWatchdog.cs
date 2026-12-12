@@ -149,7 +149,7 @@ public sealed class ObsWatchdogState
             || Budget <= 0
         )
         {
-            // Not watching: no budget to show (#398: "off; restarts 0 of 0 in 0s" on ASA-SERVER).
+            // Not watching: no budget to show (#398: "off; restarts 0 of 0 in 0s" on TOWER-DEV).
             string why = string.IsNullOrWhiteSpace(Reason) ? string.Empty : " " + Reason;
             return $"{State}.{why}";
         }

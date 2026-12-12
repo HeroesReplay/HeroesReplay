@@ -9,7 +9,7 @@ namespace HeroesReplay.Tests.Unit.GameClient;
 
 /// <summary>
 /// #411: a Blind Rating replay's client loads the blind copy of AhliObs (hero names, no chat).
-/// The signed-in client kept loading AhliObs when Variables.txt named the blind file (ASA-SERVER,
+/// The signed-in client kept loading AhliObs when Variables.txt named the blind file (TOWER-DEV,
 /// 2026-10-12), so the blind archive is installed under the AhliObs file name instead, and
 /// AhliObs goes back for the next replay.
 /// </summary>

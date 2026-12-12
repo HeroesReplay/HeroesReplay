@@ -121,7 +121,7 @@ When OBS 32.2.2 applies a `RecFormat2` change (frontend `SimpleOutput.cpp` and `
 ## Third-party OBS skills
 
 The MIT `damionrashford/media-os` OBS skills were evaluated for #313 and are not vendored:
-- Its `obs-docs` skill is a page fetcher that runs `uv run scripts/obsdocs.py`. On 2026-10-08 neither `uv` nor Python was installed on ASA-SERVER or the stream PC; `python` there is only the Microsoft Store alias.
+- Its `obs-docs` skill is a page fetcher that runs `uv run scripts/obsdocs.py`. On 2026-10-08 neither `uv` nor Python was installed on TOWER-DEV or the stream PC; `python` there is only the Microsoft Store alias.
 - Its `obs-websocket` skill is a general remote control built around `wsctl.py`, including starting and stopping streams. That is the opposite of the read-only rule for agents on the live box.
 
 `zeke/obs-skill` has no license and stays out. This skill is first-party and points to the upstream docs instead of copying them.

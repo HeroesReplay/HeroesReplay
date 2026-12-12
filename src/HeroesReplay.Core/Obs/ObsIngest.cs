@@ -43,7 +43,7 @@ internal interface IObsIngestProbe
 }
 
 /// <summary>
-/// The ingest check before StartStream (#407). On ASA-SERVER on 2026-10-09 every StartStream
+/// The ingest check before StartStream (#407). On TOWER-DEV on 2026-10-09 every StartStream
 /// into an unreachable ingest made OBS 32.2.2 build its 5 multitrack encoders on its UI thread
 /// and open a modal "Failed to connect" dialog; under a match's load the fourth one hung OBS.
 /// A TCP connect to the same host and port fails in milliseconds and costs OBS nothing.
