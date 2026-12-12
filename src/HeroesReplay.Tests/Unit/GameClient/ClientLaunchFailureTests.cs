@@ -6,7 +6,7 @@ namespace HeroesReplay.Tests.Unit.GameClient;
 
 /// <summary>
 /// Game-launch failures from client memory (#292). The samples are what HeroesClientSDK read on
-/// ASA-SERVER on 2026-10-08.
+/// TOWER-DEV on 2026-10-08.
 /// </summary>
 [Trait(TestCategories.Category, TestCategories.Unit)]
 public class ClientLaunchFailureTests

@@ -278,7 +278,7 @@ public class ReleaseScriptTests
     [Fact]
     public void ApplyRelease_StartsTheStackWithoutTheTaskAndInItsOwnEnvironment()
     {
-        // 2026-10-02 on ASA-SERVER: with no HeroesReplay-live task, Windows PowerShell turned
+        // 2026-10-02 on TOWER-DEV: with no HeroesReplay-live task, Windows PowerShell turned
         // schtasks' stderr into a terminating error under Stop, and the stack never started.
         string script = File.ReadAllText(FindScript());
 

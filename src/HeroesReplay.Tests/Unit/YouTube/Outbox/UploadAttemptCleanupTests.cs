@@ -90,7 +90,7 @@ public sealed class UploadAttemptCleanupTests : IDisposable
         Assert.True(read.Succeeded, $"{attemptId} did not read back ({read.Reason}): {json}");
     }
 
-    /// <summary>A Prepared manifest as the media policy writes one (ASA-SERVER, replay 65550003).</summary>
+    /// <summary>A Prepared manifest as the media policy writes one (TOWER-DEV, replay 65550003).</summary>
     private static UploadAttemptManifest Prepared(
         string id,
         DateTimeOffset at,

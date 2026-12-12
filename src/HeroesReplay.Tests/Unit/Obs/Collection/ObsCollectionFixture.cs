@@ -18,7 +18,7 @@ internal static class ObsCollectionFixture
     public static string Obs32Template => ObsAsset("obs-32.2.2-template.json");
 
     /// <summary>
-    /// <see cref="Obs32Template"/> after OBS 32.2.2 loaded and saved it, with no edits: ASA-SERVER's
+    /// <see cref="Obs32Template"/> after OBS 32.2.2 loaded and saved it, with no edits: TOWER-DEV's
     /// <c>HeroesReplay.json</c> on 2026-10-08 (#367). OBS added <c>pos_rel</c>, <c>scale_rel</c>,
     /// <c>bounds_rel</c>, and <c>scale_ref</c> to all 26 scene items, and saved the
     /// <c>waiting-screen</c> game capture at (139, 330), 395.5x226 for the template's

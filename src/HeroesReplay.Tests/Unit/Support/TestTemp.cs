@@ -10,7 +10,7 @@ internal static class TestTemp
     /// <summary>
     /// Deletes a test's temp folder. A folder that is already gone is not a failure, and a file
     /// the indexer or antivirus still holds is retried briefly: cleanup must not fail a test
-    /// whose assertions passed. Under parallel runs on ASA-SERVER an empty test folder was gone
+    /// whose assertions passed. Under parallel runs on TOWER-DEV an empty test folder was gone
     /// before <c>Dispose</c> ran, and <c>Directory.Delete</c> threw DirectoryNotFoundException.
     /// </summary>
     public static void Delete(string directory)

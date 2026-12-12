@@ -110,7 +110,7 @@ public class ReplayClientRouteTests
     [InlineData("2.55.17.97000")]
     public void Classify_OlderMissingBuildIsDownloadedThroughTheSwitcher(string replayVersion)
     {
-        // 2026-10-07 on ASA-SERVER: Base98285 was an empty folder with no retained copy, and
+        // 2026-10-07 on TOWER-DEV: Base98285 was an empty folder with no retained copy, and
         // opening replay 65550003 through HeroesSwitcher had Blizzard download that client.
         string[] installed = { "2.55.17.98025", "2.57.0.98348" };
 

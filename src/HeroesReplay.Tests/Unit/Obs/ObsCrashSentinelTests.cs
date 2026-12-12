@@ -10,7 +10,7 @@ namespace HeroesReplay.Tests.Unit.Obs;
 
 /// <summary>
 /// OBS 32 leaves <c>.sentinel\run_&lt;uuid&gt;</c> behind when it does not exit cleanly, and the
-/// next start waits on the Crash Detected dialog. Seen on ASA-SERVER with OBS 32.2.2.
+/// next start waits on the Crash Detected dialog. Seen on TOWER-DEV with OBS 32.2.2.
 /// </summary>
 [Trait(TestCategories.Category, TestCategories.Unit)]
 public sealed class ObsCrashSentinelTests : IDisposable

@@ -685,7 +685,7 @@ internal sealed class ObsCoordinator
     /// preflight, the ingest check, the scene, the microphone mute, then StartStream once, and a
     /// wait until that start ended. <paramref name="attempted"/> is true once StartStream was
     /// sent, or the ingest refused it: both are attempts the backoff counts. No retry follows
-    /// inside an attempt; the 1, 2, 5 minute backoff is the retry. On ASA-SERVER on 2026-10-09
+    /// inside an attempt; the 1, 2, 5 minute backoff is the retry. On TOWER-DEV on 2026-10-09
     /// four StartStream calls 9 to 12 s apart, each building 5 multitrack encoders under a
     /// match's load, hung OBS 32.2.2 for good. Only one start runs at a time.
     /// </summary>
