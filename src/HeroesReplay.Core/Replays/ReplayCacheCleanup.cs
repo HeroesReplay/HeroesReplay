@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using HeroesReplay.Core.Configuration;
+using HeroesReplay.Core.HeroesProfile.Interest;
 using HeroesReplay.Core.Requests;
 using HeroesReplay.Core.Retention;
 
@@ -26,7 +27,7 @@ public static class ReplayCacheCleanup
     public static IPruner Pruner(AppSettings settings) =>
         new Pruner(
             PrunerName,
-            "Cached replays that will never play (quarantined, below the floor, or an ordinary replay never played) after Retention:UnplayedReplayKeepDays; request sidecars of played or gone replays after ReplayKeepDays. Waiting requests stay.",
+            "Cached replays that will never play (quarantined, below the floor, or an ordinary replay never played) after Retention:UnplayedReplayKeepDays; request sidecars of played or gone replays after ReplayKeepDays; interest scores of gone replays after a day. Waiting requests stay.",
             now => Plan(settings, now)
         );
 
@@ -66,7 +67,42 @@ public static class ReplayCacheCleanup
             rule,
             plan
         );
+        PlanInterest(settings.StandardReplayCachePath, utcNow, plan);
         return plan;
+    }
+
+    /// <summary>How long a scores sidecar outlives its replay: past any download still writing it.</summary>
+    internal static readonly TimeSpan InterestGrace = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// A replay's <c>.interest.json</c> (#615) once the replay beside it is gone (played and
+    /// retired, or removed above), after <see cref="InterestGrace"/>.
+    /// </summary>
+    private static void PlanInterest(string standard, DateTimeOffset utcNow, PrunePlan plan)
+    {
+        if (string.IsNullOrWhiteSpace(standard) || !Directory.Exists(standard))
+        {
+            return;
+        }
+
+        DateTime before = (utcNow - InterestGrace).UtcDateTime;
+        foreach (
+            FileInfo sidecar in new DirectoryInfo(standard).EnumerateFiles(
+                "*" + CachedReplayInterest.Extension
+            )
+        )
+        {
+            string replay = Path.Combine(
+                standard,
+                sidecar.Name[..^CachedReplayInterest.Extension.Length] + ".StormReplay"
+            );
+            if (sidecar.LastWriteTimeUtc >= before || File.Exists(replay))
+            {
+                continue;
+            }
+
+            plan.Add(PruneItem.ForFile(sidecar, "interest scores of a replay that is gone"));
+        }
     }
 
     private sealed record Rule(

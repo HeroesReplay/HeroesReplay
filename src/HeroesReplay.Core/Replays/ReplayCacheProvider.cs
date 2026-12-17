@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -9,6 +10,7 @@ using Heroes.ReplayParser;
 using HeroesReplay.Core.Configuration;
 using HeroesReplay.Core.GameClient;
 using HeroesReplay.Core.HeroesProfile;
+using HeroesReplay.Core.HeroesProfile.Interest;
 using HeroesReplay.Core.HeroFocus.Picking;
 using HeroesReplay.Core.Obs;
 using HeroesReplay.Core.Requests;
@@ -550,15 +552,21 @@ public sealed class ReplayCacheProvider : IReplayProvider
     /// <summary>
     /// Requests stay first. Then the Notable replays still inside their window (#510), the one
     /// whose window closes first first, so a pentakill is not lost behind newer games. Then the
-    /// plan's replays in its order (a kept pick, then the ranked focus candidates), then the rest
-    /// newest first, and a reserved standout last, so an ordinary pick takes it only when nothing
-    /// else can launch.
+    /// plan's replays in its order (a kept pick, then the ranked focus candidates), then the rest,
+    /// the best match score first (#615), and the reserved standouts last, so an ordinary pick
+    /// takes one only when nothing else can launch.
     /// </summary>
     private List<FileInfo> OrderForFocus(List<FileInfo> fresh, FocusPlan plan)
     {
-        if (plan.Order.Count == 0 && plan.Reserved == null && plan.Notable.Count == 0)
+        if (focus?.Enabled != true)
         {
             return fresh;
+        }
+
+        var reservedAt = new Dictionary<int, int>();
+        for (int index = 0; index < plan.Reserved.Count; index++)
+        {
+            reservedAt.TryAdd(plan.Reserved[index], index);
         }
 
         var position = new Dictionary<int, int>();
@@ -576,8 +584,8 @@ public sealed class ReplayCacheProvider : IReplayProvider
         var ordered = new List<FileInfo>();
         var notable = new List<(int Position, FileInfo File)>();
         var focused = new List<(int Position, FileInfo File)>();
-        var rest = new List<FileInfo>();
-        FileInfo reserved = null;
+        var rest = new List<(int Id, FileInfo File)>();
+        var reserved = new List<(int Position, FileInfo File)>();
         foreach (FileInfo file in fresh)
         {
             replayHelper.TryGetReplayId(file.Name, out int id);
@@ -593,13 +601,13 @@ public sealed class ReplayCacheProvider : IReplayProvider
             {
                 focused.Add((at, file));
             }
-            else if (plan.Reserved == id)
+            else if (reservedAt.TryGetValue(id, out int held))
             {
-                reserved = file;
+                reserved.Add((held, file));
             }
             else
             {
-                rest.Add(file);
+                rest.Add((id, file));
             }
         }
 
@@ -616,17 +624,62 @@ public sealed class ReplayCacheProvider : IReplayProvider
 
         ordered.AddRange(notable.OrderBy(pair => pair.Position).Select(pair => pair.File));
         ordered.AddRange(focused.OrderBy(pair => pair.Position).Select(pair => pair.File));
-        ordered.AddRange(rest);
-        if (reserved != null)
+        ordered.AddRange(ByMatchScore(rest));
+        if (reserved.Count > 0)
         {
-            ordered.Add(reserved);
+            List<FileInfo> held = reserved
+                .OrderBy(pair => pair.Position)
+                .Select(pair => pair.File)
+                .ToList();
+            ordered.AddRange(held);
             logger.LogInformation(
-                "Replay {Reserved} is held back from this ordinary pick for the next focus slot.",
-                plan.Reserved
+                "Held back from this ordinary pick for the next focus slots: {Reserved}.",
+                string.Join(
+                    ", ",
+                    held.Select(file =>
+                        replayHelper.TryGetReplayId(file.Name, out int id)
+                            ? id.ToString(CultureInfo.InvariantCulture)
+                            : file.Name
+                    )
+                )
             );
         }
 
         return ordered;
+    }
+
+    /// <summary>
+    /// The ordinary replays, the best match score the download role kept beside them first
+    /// (#615), so a match spectate slot gets the closest game waiting and not just the newest.
+    /// A replay without a score (downloaded before, a focus target) counts as 0; equal scores
+    /// keep their order, newest first.
+    /// </summary>
+    private List<FileInfo> ByMatchScore(List<(int Id, FileInfo File)> rest)
+    {
+        IReadOnlyDictionary<int, int> scores = CachedReplayInterest.MatchScores(
+            rest.Select(pair => (pair.Id, pair.File.FullName))
+        );
+        if (scores.Count == 0)
+        {
+            return rest.Select(pair => pair.File).ToList();
+        }
+
+        List<(int Id, FileInfo File)> ordered = rest.OrderByDescending(pair =>
+                scores.TryGetValue(pair.Id, out int match) ? match : 0
+            )
+            .ToList();
+        logger.LogInformation(
+            "Ordinary replays by match score: {Scores}.",
+            string.Join(
+                ", ",
+                ordered.Select(pair =>
+                    scores.TryGetValue(pair.Id, out int match)
+                        ? $"{pair.Id} ({match})"
+                        : $"{pair.Id} (no score)"
+                )
+            )
+        );
+        return ordered.Select(pair => pair.File).ToList();
     }
 
     private FocusPick AttachFocus(int replayId, Replay replay, bool requested, FocusPlan plan)
