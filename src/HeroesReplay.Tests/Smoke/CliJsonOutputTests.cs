@@ -34,6 +34,7 @@ public class CliJsonOutputTests
             "check ffmpeg",
             "check runtime",
             "check storage",
+            "doctor",
             "obs status",
             "obs inspect",
             "obs validate",
@@ -91,6 +92,38 @@ public class CliJsonOutputTests
             JsonValueKind.Object,
             root.GetProperty("details").GetProperty("streamArm").ValueKind
         );
+    }
+
+    [Fact]
+    public async Task Doctor_PrintsTheEnvelope_WithAVerdictAndItsExitCode()
+    {
+        // Read only (#634): safe on any machine, including the stream PC while it streams.
+        (int code, string output, _) = await InvokeAsync("doctor --output json");
+
+        JsonElement root = Envelope(output);
+        JsonElement details = root.GetProperty("details");
+        string verdict = details.GetProperty("verdict").GetString();
+        Assert.Contains(verdict, new[] { "GREEN", "AMBER", "RED" });
+        Assert.Equal(
+            verdict switch
+            {
+                "GREEN" => 0,
+                "AMBER" => 1,
+                _ => 2,
+            },
+            code
+        );
+        Assert.Equal(verdict == "GREEN", root.GetProperty("ok").GetBoolean());
+        Assert.StartsWith("doctor.", root.GetProperty("code").GetString());
+        Assert.All(details.GetProperty("checks").EnumerateArray(), check =>
+        {
+            Assert.StartsWith("doctor.", check.GetProperty("code").GetString());
+            Assert.Contains(
+                check.GetProperty("status").GetString(),
+                new[] { "ok", "warn", "fail" }
+            );
+        });
+        Assert.True(details.GetProperty("elapsedSeconds").GetDouble() < 90);
     }
 
     [Fact]

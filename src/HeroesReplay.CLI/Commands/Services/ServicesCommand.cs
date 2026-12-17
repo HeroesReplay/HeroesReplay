@@ -1346,37 +1346,50 @@ public class ServicesCommand : Command
         command.SetAction(
             (parseResult, cancellationToken) =>
             {
-                ServiceHealthSettings health =
-                    ServiceCollectionExtensions.LoadServiceHealthSettings();
+                ServiceStatusQuery query = StatusQuery();
+                query.Output = CliOutput.Format(parseResult, output);
                 int code = ServiceSupervisor.Status(
                     ServiceLockStore.DefaultPath,
                     ProcessNameOrNull,
                     new SpectatorStatusStore().TryReadShared(),
                     ServiceProcessProbe.TryFromProcess,
-                    new ServiceStatusQuery
-                    {
-                        Output = CliOutput.Format(parseResult, output),
-                        Settings = health,
-                        StopRequested = () => File.Exists(ServiceStopFile.DefaultPath),
-                        Environment = Environment.GetEnvironmentVariable("HEROES_REPLAY_ENV"),
-                        LogDirectory = ServiceCollectionExtensions
-                            .LoadServiceLogSettings()
-                            .ResolvedDirectory,
-                        ReadSupervisor = () =>
-                            ServiceSupervisorFile.TryLoad(ServiceSupervisorFile.DefaultPath),
-                        SupervisorLiveness = () =>
-                            ServiceSupervisorFile.Check(
-                                freshFor: ServiceSupervisorFile.FreshFor(health)
-                            ),
-                        ReadMachine = ReadMachineHealth,
-                        ReadObsRestorePending = () =>
-                            ObsCollectionRollback.DescribePending(ObsManagedFiles.ForThisUser()),
-                    }
+                    query
                 );
                 return Task.FromResult(code);
             }
         );
         return command;
+    }
+
+    /// <summary>
+    /// <c>services status</c>'s report, read the way the command reads it and not printed:
+    /// <c>doctor</c> (#634) judges it. Read only.
+    /// </summary>
+    public static ServiceStatusReport ReadStatusReport() =>
+        ServiceSupervisor.StatusReport(
+            ServiceLockStore.DefaultPath,
+            ProcessNameOrNull,
+            new SpectatorStatusStore().TryReadShared(),
+            ServiceProcessProbe.TryFromProcess,
+            StatusQuery()
+        );
+
+    private static ServiceStatusQuery StatusQuery()
+    {
+        ServiceHealthSettings health = ServiceCollectionExtensions.LoadServiceHealthSettings();
+        return new ServiceStatusQuery
+        {
+            Settings = health,
+            StopRequested = () => File.Exists(ServiceStopFile.DefaultPath),
+            Environment = Environment.GetEnvironmentVariable("HEROES_REPLAY_ENV"),
+            LogDirectory = ServiceCollectionExtensions.LoadServiceLogSettings().ResolvedDirectory,
+            ReadSupervisor = () => ServiceSupervisorFile.TryLoad(ServiceSupervisorFile.DefaultPath),
+            SupervisorLiveness = () =>
+                ServiceSupervisorFile.Check(freshFor: ServiceSupervisorFile.FreshFor(health)),
+            ReadMachine = ReadMachineHealth,
+            ReadObsRestorePending = () =>
+                ObsCollectionRollback.DescribePending(ObsManagedFiles.ForThisUser()),
+        };
     }
 
     private static MachineHealthReport ReadMachineHealth()

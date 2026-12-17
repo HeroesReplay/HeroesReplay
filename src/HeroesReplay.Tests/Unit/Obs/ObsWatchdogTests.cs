@@ -345,7 +345,7 @@ public class ObsWatchdogTests
             watchdog.State.Describe(Start.AddSeconds(12))
         );
 
-        // Not watching shows why, not a budget (ASA-SERVER showed "off; restarts 0 of 0 in 0s").
+        // Not watching shows why, not a budget (TOWER-DEV showed "off; restarts 0 of 0 in 0s").
         Assert.Equal("off.", new ObsWatchdogState().Describe(Start));
         var off = new FakeObs { Enabled = false };
         ObsWatchdog idle = off.Watchdog();

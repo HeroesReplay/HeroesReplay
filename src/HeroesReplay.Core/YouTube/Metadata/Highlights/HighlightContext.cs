@@ -14,13 +14,18 @@ public sealed class HighlightContext
     public HighlightContext(
         MatchInsights insights,
         IReadOnlyList<TeamKillClip> pentakills,
-        HighlightSettings settings
+        HighlightSettings settings,
+        string replayId = null
     )
     {
         Insights = insights ?? new MatchInsights();
         Pentakills = pentakills ?? Array.Empty<TeamKillClip>();
         Settings = settings ?? new HighlightSettings();
+        ReplayId = replayId;
     }
+
+    /// <summary>The replay id, which picks among a highlight's wordings (a comeback's), or null.</summary>
+    public string ReplayId { get; }
 
     public MatchInsights Insights { get; }
 

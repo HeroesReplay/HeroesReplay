@@ -235,7 +235,7 @@ public static class FullMatchMetadataBuilder
         );
         HighlightContext highlights =
             titles.Highlights?.Enabled == true && input.Insights != null
-                ? new HighlightContext(input.Insights, events, titles.Highlights)
+                ? new HighlightContext(input.Insights, events, titles.Highlights, replayText)
                 : null;
         PlayerLine gameplayLine =
             gameplayHero == null ? null : GameplayLine(input.Insights, focusedPlayer, gameplayHero);

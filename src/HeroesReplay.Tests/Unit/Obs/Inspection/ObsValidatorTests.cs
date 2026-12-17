@@ -213,7 +213,7 @@ public class ObsValidatorTests : IDisposable
     [Fact]
     public void AFileInARemovedWorktree_IsMissing_AndTheFindingNamesTheFix()
     {
-        // ASA-SERVER on 2026-10-08: 9 obs.file_missing errors after an agent's worktree went (#330).
+        // TOWER-DEV on 2026-10-08: 9 obs.file_missing errors after an agent's worktree went (#330).
         const string install = @"C:\heroesreplay\HeroesReplay\obs";
         const string copy = @"C:\heroesreplay\HeroesReplay\obs\Ranks\gold.png";
 
@@ -928,7 +928,7 @@ public class ObsValidatorTests : IDisposable
     [Fact]
     public void FromTransform_ReadsWhatObs32Answers()
     {
-        // GetSceneItemTransform for game-scene/current-replay on ASA-SERVER (OBS 32.2.2).
+        // GetSceneItemTransform for game-scene/current-replay on TOWER-DEV (OBS 32.2.2).
         JObject transform = JObject.Parse(
             """
             {

@@ -38,7 +38,7 @@ public class SpectateMemoryTests
             new ServiceHealthSettings { SpectateMemoryGrowthSessions = 2 }
         );
 
-        // ASA-SERVER, 2026-10-09: 597 then 913 MB with the gen2 count still at 8, while the
+        // TOWER-DEV, 2026-10-09: 597 then 913 MB with the gen2 count still at 8, while the
         // live heap after a full collection was about 350 MB. That rise is garbage, not growth.
         Assert.False(trend.Add(597 * Megabyte, 8).SustainedGrowth);
         SpectateMemoryVerdict uncollected = trend.Add(913 * Megabyte, 8);

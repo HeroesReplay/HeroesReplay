@@ -14,8 +14,8 @@ namespace HeroesReplay.Core.HeroFocus.Picking;
 
 /// <summary>
 /// What the next spectate pick does about focus (#433). <see cref="Order"/> is the waiting
-/// replays to try first, best first. <see cref="Reserved"/> is a standout held back from an
-/// ordinary pick for the next focus slot.
+/// replays to try first, best first. <see cref="Reserved"/> is the standouts held back from an
+/// ordinary pick for the next focus slots.
 /// </summary>
 public sealed record FocusPlan
 {
@@ -33,7 +33,12 @@ public sealed record FocusPlan
     /// </summary>
     public IReadOnlyList<int> Order { get; init; } = Array.Empty<int>();
 
-    public int? Reserved { get; init; }
+    /// <summary>
+    /// The replays held back from an ordinary pick for the next focus slots, best first: the best
+    /// candidate whose hero or role is new, and every outstanding player (#603, #615). An
+    /// ordinary pick still takes one when nothing else can launch.
+    /// </summary>
+    public IReadOnlyList<int> Reserved { get; init; } = Array.Empty<int>();
 
     /// <summary>
     /// The waiting replays whose card has a Notable event (#510) and whose game is still inside
@@ -158,18 +163,23 @@ public sealed class FocusPicker
 
         if (!due)
         {
-            // The best candidate waits for the next hero gameplay slot when its hero or role is
-            // new, or when the player is clearly outstanding (#603): an ordinary pick would spend
-            // it as a match spectate.
-            FocusCandidate standout = best.FirstOrDefault(candidate =>
+            // The best candidate whose hero or role is new waits for the next hero gameplay slot,
+            // and so does every clearly outstanding player (#603, #615): an ordinary pick would
+            // spend them as match spectates. The download role picks one replay in Focus:Every for
+            // its player, so more than one can wait at a time.
+            FocusCandidate novel = best.FirstOrDefault(candidate =>
                 candidate.Novelty >= settings.ReserveNoveltyAt
-                || candidate.Quality >= settings.ReserveQualityAt
             );
+            List<int> reserved = best.Where(candidate =>
+                    candidate == novel || candidate.Quality >= settings.ReserveQualityAt
+                )
+                .Select(candidate => candidate.ReplayId.Value)
+                .ToList();
             return new FocusPlan
             {
                 Ranked = best,
                 Order = open,
-                Reserved = standout?.ReplayId,
+                Reserved = reserved,
                 Notable = notable,
             };
         }

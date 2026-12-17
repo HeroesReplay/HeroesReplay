@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Heroes.ReplayParser;
 using HeroesReplay.Core.Configuration;
 using HeroesReplay.Core.HeroesProfile;
+using HeroesReplay.Core.HeroesProfile.Interest;
 using HeroesReplay.Core.HeroFocus;
 using HeroesReplay.Core.HeroFocus.Cards;
 using HeroesReplay.Core.HeroFocus.Ledger;
@@ -191,6 +192,49 @@ public sealed class FocusQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task OrdinaryReplays_PlayTheBestMatchScoreFirst()
+    {
+        // #615: the download role kept 101's and 103's scores; 102 has none and counts as 0.
+        Standard(101, 102, 103);
+        Interest(101, match: 30);
+        Interest(103, match: -10);
+        ReplayCacheProvider provider = Provider();
+
+        var order = new List<int?>();
+        for (int pick = 0; pick < 3; pick++)
+        {
+            LoadedReplay next = await provider.TryLoadNextReplayAsync();
+            order.Add(next.ReplayId);
+            provider.MarkSpectated(next);
+        }
+
+        Assert.Equal(new int?[] { 101, 102, 103 }, order);
+    }
+
+    [Fact]
+    public async Task EveryOutstandingPlayer_IsHeldBackFromOrdinaryPicks()
+    {
+        // #615: two replays picked for their players both wait for the focus slots, and the
+        // ordinary picks take the other games, even the one with the lower match score.
+        settings.Focus.ReserveNoveltyAt = 1.1;
+        settings.Focus.ReserveQualityAt = 0;
+        Standard(101, 102, 104, 105);
+        Card(104, "Muradin", "Mura", "Tank");
+        Card(105, "Li-Ming", "Wiza", "Ranged Assassin");
+        Interest(104, match: 50);
+        ReplayCacheProvider provider = Provider();
+
+        LoadedReplay first = await provider.TryLoadNextReplayAsync();
+        provider.MarkSpectated(first);
+        LoadedReplay second = await provider.TryLoadNextReplayAsync();
+
+        Assert.Equal(102, first.ReplayId);
+        Assert.Equal(101, second.ReplayId);
+        Assert.Null(first.FocusPick);
+        Assert.Null(second.FocusPick);
+    }
+
+    [Fact]
     public async Task WithFocusOff_TheQueueIsUnchanged()
     {
         Standard(103, 104, 105);
@@ -250,6 +294,12 @@ public sealed class FocusQueueTests : IDisposable
             );
         }
     }
+
+    private void Interest(int id, int match) =>
+        CachedReplayInterest.Write(
+            Path.Combine(root, "Standard", id + "_Storm League_Alterac Pass_.StormReplay"),
+            new ReplayInterestRecord(id, "match spectate pick", match, 0, match, Now)
+        );
 
     private void Request(int id) =>
         File.WriteAllBytes(

@@ -771,7 +771,7 @@ public class ObsDesiredStateTests
     [Fact]
     public void Reconcile_RestartMidMatch_NeverSelectsTheWaitingScene()
     {
-        // #407, ASA-SERVER 2026-10-09 12:46:38: the restart mid-match switched to the waiting
+        // #407, TOWER-DEV 2026-10-09 12:46:38: the restart mid-match switched to the waiting
         // scene, its put-back timed out, and the waiting scene stayed on air for the match.
         var clock = new FakeClock();
         FakeSession socket = StuckSocket();
@@ -1630,7 +1630,7 @@ public class ObsDesiredStateTests
     [Fact]
     public void StartStream_AnExceptionOnceItWasSent_IsNotRetried()
     {
-        // ASA-SERVER 2026-10-09: StartStream answered "Request timed out" while OBS still built
+        // TOWER-DEV 2026-10-09: StartStream answered "Request timed out" while OBS still built
         // its encoders. Sending it again stacks a second start on the first (#407).
         var socket = new FakeSession
         {

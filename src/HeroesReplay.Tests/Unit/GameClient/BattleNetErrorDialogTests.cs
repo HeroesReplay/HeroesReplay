@@ -8,7 +8,7 @@ namespace HeroesReplay.Tests.Unit.GameClient;
 /// Battle.net's own error dialogs from client memory (#292). The samples are the shapes
 /// HeroesClientSDK 0.4.4 reads: a shown <c>CBattlenetErrorDialog</c> or <c>CDisconnectedDialog</c>
 /// with its labels' text (<c>BattlenetError</c>) and every shown dialog's text
-/// (<c>DialogMessages</c>). No run on ASA-SERVER has shown one, so the texts are the client's own
+/// (<c>DialogMessages</c>). No run on TOWER-DEV has shown one, so the texts are the client's own
 /// table entries (2.57.0.98348, 2026-10-08).
 /// </summary>
 [Trait(TestCategories.Category, TestCategories.Unit)]

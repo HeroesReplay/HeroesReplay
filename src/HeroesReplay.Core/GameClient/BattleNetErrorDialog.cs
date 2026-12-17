@@ -68,7 +68,7 @@ public readonly record struct BattleNetErrorRead(BattleNetErrorKind Kind, Dialog
 /// region unavailable, then the region version mismatch, then a disconnect (the disconnect dialog
 /// is one by its class). A Battle.net error dialog whose text names none of them is
 /// <see cref="BattleNetErrorKind.Unknown"/>. Another dialog counts only when its text is a region
-/// error. None of these dialogs has been reproduced on ASA-SERVER; their structure and texts come
+/// error. None of these dialogs has been reproduced on TOWER-DEV; their structure and texts come
 /// from the client's code and tables.
 /// </summary>
 public static class BattleNetErrorDialog

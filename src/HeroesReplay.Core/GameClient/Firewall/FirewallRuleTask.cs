@@ -95,7 +95,11 @@ public static class FirewallRuleTask
         );
         script.AppendLine("$done = 0");
         script.AppendLine("foreach ($copy in $copies) {");
-        script.AppendLine("  Remove-NetFirewallRule -Name $copy.InstanceID");
+        // Another process may have removed a copy since the read (`client firewall` elevated
+        // replaces its own duplicates): that copy is gone either way.
+        script.AppendLine(
+            "  Remove-NetFirewallRule -Name $copy.InstanceID -ErrorAction SilentlyContinue"
+        );
         script.AppendLine("  $done++");
         script.AppendLine(
             "  if ($done % 100 -eq 0) { Write-Log \"Removed $done of $($copies.Count)\" }"

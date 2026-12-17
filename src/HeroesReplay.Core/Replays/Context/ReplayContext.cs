@@ -13,7 +13,7 @@ namespace HeroesReplay.Core.Replays.Context;
 
 /// <summary>
 /// The replay being spectated. Only <see cref="Current"/> is kept: a parsed replay with its tracker
-/// events is about 150 MB of managed heap, and a heap dump on ASA-SERVER on 2026-10-09 found the
+/// events is about 150 MB of managed heap, and a heap dump on TOWER-DEV on 2026-10-09 found the
 /// previous one alive only through an unread <c>Previous</c> property (#399).
 /// </summary>
 public class ReplayContext : IReplayContext, IReplayContextSetter

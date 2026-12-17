@@ -29,7 +29,7 @@ internal interface IObsWindows
 
 /// <summary>
 /// OBS's "Failed to connect" dialog (#407). Every StartStream that cannot reach the ingest opens
-/// one, modal, and they stack: on ASA-SERVER on 2026-10-09 four were open when OBS stopped
+/// one, modal, and they stack: on TOWER-DEV on 2026-10-09 four were open when OBS stopped
 /// answering. After a failed start, while OBS answers its websocket, each visible top-level
 /// window of the OBS process whose title is exactly <c>OBS:ConnectFailDialogTitle</c> gets
 /// <c>WM_CLOSE</c>, which OBS handles like the dialog's OK. No other window, of OBS or of any other

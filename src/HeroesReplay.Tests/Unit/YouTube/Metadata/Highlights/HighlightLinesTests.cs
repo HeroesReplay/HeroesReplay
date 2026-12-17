@@ -22,7 +22,7 @@ public class HighlightLinesTests
         );
 
         Assert.Equal(
-            "Highlights: Valla pentakill; Li-Ming 12/0/9 with no deaths; MVP Orphea 7/1/5; insane comeback",
+            "Highlights: Valla pentakill; Li-Ming 12/0/9 with no deaths; MVP Orphea 7/1/5; comeback",
             highlights
         );
         Assert.DoesNotContain("won", highlights, StringComparison.OrdinalIgnoreCase);

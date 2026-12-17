@@ -11,6 +11,7 @@ using HeroesReplay.CLI.Commands.Focus.Commands;
 using HeroesReplay.CLI.Commands.Obs;
 using HeroesReplay.CLI.Commands.Services;
 using HeroesReplay.Core.Configuration;
+using HeroesReplay.Core.Doctor;
 using HeroesReplay.Core.HeroesProfile;
 using HeroesReplay.Core.Obs;
 using HeroesReplay.Core.Obs.Collection;
@@ -256,6 +257,13 @@ public static class CommandReference
             "Nothing. Measures `Location:DataDirectory` and `%LOCALAPPDATA%\\HeroesReplay` and reads `housekeeping.json`.",
             "0 always unless the read throws (a pass that never ran, ran more than 3 `Housekeeping:Interval` ago, or failed is a warning), 1 on a parse error or an unexpected error.",
             CheckCodesFor("storage")
+        ),
+        new(
+            "doctor",
+            "None. Not elevated. Safe on DESKTOP-8SJEK72 while it streams. Network for `check connectivity` and one GitHub API GET (`update check`); OBS is read only when obs64 runs.",
+            "Nothing. Read only (#634): `services status`'s report, the `check` targets connectivity, storage, autostart, ffmpeg, runtime and config, `obs status`, the read-only `obs inspect` (Get requests only, `ObsReadOnly`), `update check`, `status.json`, `supervisor.json`, the role logs (opened shared, never by size), `apply-release*.log`, `Data\\Standard`, the YouTube quota, retry and publication files, `requests.json`, `MachineHealth`, and Windows (System and Application events, two registry keys opened read-only, volumes, adapters). No websocket write, role control, Aspire or otel query, or quota-spending YouTube call; secrets are masked. Each slow read has `Doctor:ReadTimeout` (15 s), the run `Doctor:Timeout` (60 s); thresholds are `Doctor:*`.",
+            "0 GREEN, 1 AMBER (a warning), 2 RED (a failure). 1 also on a parse error.",
+            [.. CodesIn(typeof(DoctorCodes))]
         ),
         new(
             "client configure",

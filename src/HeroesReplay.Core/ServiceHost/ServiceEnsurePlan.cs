@@ -188,10 +188,11 @@ public static class ServiceEnsurePlan
                 ServiceEnsureCodes.Mismatch,
                 $"Builds are not mixed: {which}, not this install ({executablePath}, version {version}).",
                 $"Run ensure from the install that runs, or replace that stack: {StopThenEnsure}",
-                Describe(status, requested, role => foreign.Contains(role)
-                        ? ServiceEnsureActions.Blocked
+                Describe(status, requested, role =>
+                    foreign.Contains(role) ? ServiceEnsureActions.Blocked
                     : Up(role) ? ServiceEnsureActions.Running
-                    : ServiceEnsureActions.Start),
+                    : ServiceEnsureActions.Start
+                ),
                 foreign
             );
         }
