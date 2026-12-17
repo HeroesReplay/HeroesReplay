@@ -42,8 +42,10 @@ be reached at all, retry once after 5 minutes; still unreachable is a RED findin
 ## Collect (on the stream PC, read-only)
 
 Paths on prod: install `C:\SaltySadism\app`, data `C:\SaltySadism\Data`, state
-`C:\Users\patri\AppData\Local\HeroesReplay` (`%LOCALAPPDATA%\HeroesReplay`), role logs under its
-`logs` folder. Find them again from `services status` if they ever move.
+`C:\Users\heroesreplay\AppData\Local\HeroesReplay` (`%LOCALAPPDATA%\HeroesReplay`), role logs under its
+`logs` folder. Since 2026-12-17 (#645) the stack runs as the local admin account `heroesreplay`, which
+Windows logs on by itself; `patri` is no longer used there, and agent sessions reach the box through the
+T3 that runs as `heroesreplay`. Find them again from `services status` if they ever move.
 
 PowerShell, from the install folder, `$env:HEROES_REPLAY_ENV='prod'`, each command with `2>$null`
 (HttpClient `info:` lines on stderr make Windows PowerShell report a false NativeCommandError).
