@@ -534,18 +534,53 @@ public class UpdateCommand : Command
 
     private static async Task<int> CheckAsync(CancellationToken cancellationToken)
     {
-        string install = Path.GetDirectoryName(Environment.ProcessPath);
-        string local = ReleaseInstall.ReadVersion(install);
+        ReleaseCheckResult result = await ReadReleaseAsync(cancellationToken).ConfigureAwait(false);
         Console.WriteLine(
-            string.IsNullOrWhiteSpace(local)
+            string.IsNullOrWhiteSpace(result.Installed)
                 ? "Installed version: (none)"
-                : $"Installed version: {local}"
+                : $"Installed version: {result.Installed}"
         );
-        if (ReleaseInstall.LooksLikeSourceBuild(install))
+        if (result.SourceBuild)
         {
             Console.WriteLine("This is a source build. It will not self-update.");
         }
 
+        if (result.State == ReleaseCheck.Unread)
+        {
+            Console.Error.WriteLine($"Could not read the latest release. {result.Error}");
+            return 1;
+        }
+
+        if (result.State == ReleaseCheck.NoAsset)
+        {
+            Console.WriteLine("No release asset named heroesreplay-win-x64.zip was found.");
+            return 1;
+        }
+
+        Console.WriteLine($"Latest release: {result.Latest}");
+        Console.WriteLine(
+            result.State switch
+            {
+                ReleaseCheck.Current => "This install is current.",
+                ReleaseCheck.Older =>
+                    "The latest release is older than this install. It is not installed unless Release:AllowDowngrade is set.",
+                _ => "A newer release is available.",
+            }
+        );
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>update check</c>'s read: this install's version and one GET of the latest release from
+    /// the GitHub API. Downloads nothing and writes nothing; <c>doctor</c> reads the same (#634).
+    /// </summary>
+    public static async Task<ReleaseCheckResult> ReadReleaseAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        string install = Path.GetDirectoryName(Environment.ProcessPath);
+        string local = ReleaseInstall.ReadVersion(install);
+        bool source = ReleaseInstall.LooksLikeSourceBuild(install);
         try
         {
             using var http = new HttpClient();
@@ -555,36 +590,13 @@ public class UpdateCommand : Command
             http.DefaultRequestHeaders.Accept.Add(
                 new MediaTypeWithQualityHeaderValue("application/vnd.github+json")
             );
-            string json = await http.GetStringAsync(
-                    $"https://api.github.com/repos/{ReleaseSettings.DefaultRepository}/releases/latest",
-                    cancellationToken
-                )
+            string json = await http.GetStringAsync(ReleaseCheck.LatestUrl(), cancellationToken)
                 .ConfigureAwait(false);
-            ReleaseOffer? offer = GitHubReleaseJson.Read(
-                json,
-                ReleaseSettings.DefaultAssetName,
-                localVersion: "\0"
-            );
-            if (offer is ReleaseOffer found)
-            {
-                Console.WriteLine($"Latest release: {found.Version}");
-                Console.WriteLine(
-                    string.Equals(found.Version, local, StringComparison.OrdinalIgnoreCase)
-                        ? "This install is current."
-                    : GitHubReleaseJson.Read(json, ReleaseSettings.DefaultAssetName, local) == null
-                        ? "The latest release is older than this install. It is not installed unless Release:AllowDowngrade is set."
-                    : "A newer release is available."
-                );
-                return 0;
-            }
-
-            Console.WriteLine("No release asset named heroesreplay-win-x64.zip was found.");
-            return 1;
+            return ReleaseCheck.Evaluate(local, source, json);
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"Could not read the latest release. {e.Message}");
-            return 1;
+            return ReleaseCheck.Failed(local, source, e.Message);
         }
     }
 }

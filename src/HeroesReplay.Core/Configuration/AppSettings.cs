@@ -5,6 +5,7 @@ using HeroesReplay.Core.Analysis.Insights;
 using HeroesReplay.Core.Clips;
 using HeroesReplay.Core.Connectivity;
 using HeroesReplay.Core.Dependencies;
+using HeroesReplay.Core.Doctor;
 using HeroesReplay.Core.GameClient;
 using HeroesReplay.Core.HeroesData;
 using HeroesReplay.Core.HeroesProfile;
@@ -68,6 +69,7 @@ public class AppSettings
     public BattleNetAgentSettings BattleNetAgents { get; set; } = new BattleNetAgentSettings();
     public MachineHealthSettings MachineHealth { get; set; } = new MachineHealthSettings();
     public StackRefreshSettings StackRefresh { get; set; } = new StackRefreshSettings();
+    public DoctorSettings Doctor { get; set; } = new DoctorSettings();
     public string CurrentDirectory { get; } = Directory.GetCurrentDirectory();
     public string AssetsPath => Path.Combine(CurrentDirectory, "Assets");
     public string ContextsDirectory => Path.Combine(Location.DataDirectory, "Contexts");

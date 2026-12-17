@@ -801,6 +801,40 @@ public static class ServiceSupervisor
     )
     {
         query ??= new ServiceStatusQuery();
+        ServiceStatusReport report = StatusReport(
+            lockPath,
+            processNameOrNull,
+            spectator,
+            probeOrNull,
+            query
+        );
+        TextWriter output = query.Out ?? Console.Out;
+        if (query.Output == CliOutputFormat.Json)
+        {
+            output.WriteLine(report.ToJson());
+        }
+        else
+        {
+            WriteStatusText(output, report, spectator);
+        }
+
+        return report.ExitCode;
+    }
+
+    /// <summary>
+    /// What <c>services status</c> prints, without printing it: <c>doctor</c> (#634) judges the
+    /// same report. Reads the lock, the heartbeats, <c>supervisor.json</c> and the machine; writes
+    /// nothing.
+    /// </summary>
+    public static ServiceStatusReport StatusReport(
+        string lockPath,
+        Func<int, string> processNameOrNull,
+        SpectatorStatus spectator,
+        Func<int, ServiceProcessProbe> probeOrNull = null,
+        ServiceStatusQuery query = null
+    )
+    {
+        query ??= new ServiceStatusQuery();
         TimeProvider time = query.Time ?? TimeProvider.System;
         DateTimeOffset now = time.GetUtcNow();
         ServiceStatusReport report = ServiceHealthClassifier.Build(
@@ -836,17 +870,7 @@ public static class ServiceSupervisor
             DotnetRuntime = runtime,
             ReleaseRuntime = release,
         };
-        TextWriter output = query.Out ?? Console.Out;
-        if (query.Output == CliOutputFormat.Json)
-        {
-            output.WriteLine(report.ToJson());
-        }
-        else
-        {
-            WriteStatusText(output, report, spectator);
-        }
-
-        return report.ExitCode;
+        return report;
     }
 
     public static void WriteStatusText(
