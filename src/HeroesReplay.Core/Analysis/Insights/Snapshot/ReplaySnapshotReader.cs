@@ -22,6 +22,9 @@ public static class ReplaySnapshotReader
     private const string CampCaptured = "JungleCampCapture";
     private const string TowerPrefix = "TownCannonTower";
 
+    /// <summary>The unit a Medivac Dropship leaves where it sets the crew down.</summary>
+    private const string MedivacDropoff = "MedicMedivacDropshipDropoffLocationUnit";
+
     /// <summary>Forts (<c>TownTownHallL2</c>) and keeps (<c>TownTownHallL3</c>).</summary>
     private const string TownHallPrefix = "TownTownHall";
 
@@ -102,6 +105,19 @@ public static class ReplaySnapshotReader
                     && unit.Name?.StartsWith(TowerPrefix, StringComparison.Ordinal) == true
                 )
                 .Select(unit => new TowerLoss(unit.Team.Value, unit.TimeSpanDied.Value))
+                .ToArray(),
+            MedivacDrops = (replay.Units ?? new List<Unit>())
+                .Where(unit =>
+                    unit?.Team is 0 or 1
+                    && unit.PointBorn != null
+                    && string.Equals(unit.Name, MedivacDropoff, StringComparison.Ordinal)
+                )
+                .Select(unit => new MedivacDrop(
+                    unit.Team.Value,
+                    unit.TimeSpanBorn,
+                    new MapPoint(unit.PointBorn.X, unit.PointBorn.Y)
+                ))
+                .OrderBy(drop => drop.Time)
                 .ToArray(),
             StructureLosses = StructureLosses(replay, players),
             Camps = camps,

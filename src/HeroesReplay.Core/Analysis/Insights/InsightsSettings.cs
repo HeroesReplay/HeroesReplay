@@ -41,23 +41,36 @@ public class InsightsSettings
 }
 
 /// <summary>
-/// Juice Pirates (<c>Insights:Pirates</c>): a team that flies (Lt. Morales' Medivac Dropship) or
-/// portals (Medivh) into the enemy base and goes structure to structure while the defenders are
-/// elsewhere. A dive (several pirates at an enemy fort, keep or core with nobody home) is only a
-/// raid when the carrier is there and the pirates destroy buildings during it: three heroes pushing
-/// a fort while the enemy takes an objective is ordinary macro, not a backdoor (replay
-/// 66787940 was called Juice Pirates for Medivh being in the game and such pushes).
+/// Juice Pirates (<c>Insights:Pirates</c>): Lt. Morales flies the team onto enemy forts, keeps and
+/// the core with Medivac Dropship, Tyrael's Sanctification keeps them alive, and they burn the
+/// building while the defenders are elsewhere. A dive (several pirates at an enemy fort, keep or
+/// core with nobody home) is only a raid when the Medivac set them down there, Morales and Tyrael
+/// are in it, and buildings fall: a team walking up to a fort while the enemy takes an objective
+/// is ordinary macro (replays 66787940 and 67179716 were called Juice Pirates for Medivh being in
+/// the game and such pushes). Medivh's portals are not Juice Pirates.
 /// </summary>
 public class PirateInsightSettings
 {
     /// <summary>The talent id Lt. Morales must have taken to count as a carrier.</summary>
     public string MedivacTalent { get; set; } = "MedivacDropship";
 
-    /// <summary>Tyrael's heroic, reported as a sign of the classic comp (not required).</summary>
+    /// <summary>Tyrael's heroic: the pirates' invulnerability while they burn the building.</summary>
     public string SanctificationTalent { get; set; } = "Sanctification";
 
-    /// <summary>Medivh counts as a carrier (the "2.0" portal version).</summary>
-    public bool Medivh { get; set; } = true;
+    /// <summary>
+    /// The pirate team needs Tyrael with <see cref="SanctificationTalent"/>, in its raids: Morales
+    /// with Medivac and no Sanctification is a Medivac, not the comp.
+    /// </summary>
+    public bool RequireSanctification { get; set; } = true;
+
+    /// <summary>How close to the dived building the Medivac sets the crew down.</summary>
+    public double DropRadius { get; set; } = 25;
+
+    /// <summary>
+    /// How long before a diving sample the Medivac may have set down (the dive counts from its
+    /// third sample).
+    /// </summary>
+    public TimeSpan DropLead { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>How close to an enemy fort, keep or core a hero counts as in the base.</summary>
     public double Radius { get; set; } = 15;
@@ -81,12 +94,6 @@ public class PirateInsightSettings
 
     /// <summary>Dives closer together than this are one dive.</summary>
     public TimeSpan DiveGap { get; set; } = TimeSpan.FromSeconds(45);
-
-    /// <summary>
-    /// The carrier must be in the dive (within <see cref="StructureRadius"/> of the target at some
-    /// point of it): a Medivh in the game who never portals anyone in is not a carrier.
-    /// </summary>
-    public bool CarrierMustDive { get; set; } = true;
 
     /// <summary>
     /// A building counts for a dive when a pirate hero is this close to it as it falls, and no
