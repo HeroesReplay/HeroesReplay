@@ -1129,6 +1129,7 @@ public class HeroesProfileProvider : IReplayProvider
                 return null;
             }
 
+            NoteClientUpdate(page, installed);
             ReplayListing launchable = ReplayDownloadPick.Launchable(
                 page,
                 installed,
@@ -1202,6 +1203,46 @@ public class HeroesProfileProvider : IReplayProvider
         );
         MinReplayId = fallback.Id;
         return fallback;
+    }
+
+    /// <summary>
+    /// Notes a listed build newer than the installed current patch (#486): Battle.net has not
+    /// updated the client, and its replays are skipped until it does. One WRN per build; the
+    /// note in <c>Data\client-update-pending.json</c> is what <c>check client</c> reads.
+    /// </summary>
+    private void NoteClientUpdate(ReplayListing page, IReadOnlyList<string> installed)
+    {
+        if (page?.Playable == null || page.Playable.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            string newer = ClientUpdateWatch.NewerThanInstalled(
+                page.Playable.Where(replay => replay != null).Select(replay => replay.GameVersion),
+                installed
+            );
+            (ClientUpdatePending pending, bool isNew) = ClientUpdateWatch.Note(
+                settings.Location?.DataDirectory,
+                newer,
+                installed,
+                clock()
+            );
+            if (isNew)
+            {
+                logger.LogWarning(
+                    "Heroes Profile lists replays on {Build}, newer than the installed current patch {Installed}. Battle.net has not updated Heroes of the Storm yet, so they are skipped; HeroesReplay never clicks Update. check client warns if it is still pending after {Hours} h.",
+                    pending.Build,
+                    pending.InstalledBuild,
+                    ClientUpdateWatch.WarnAfter.TotalHours
+                );
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogDebug(e, "Could not note the client update the listing shows.");
+        }
     }
 
     private bool InterestEnabled =>

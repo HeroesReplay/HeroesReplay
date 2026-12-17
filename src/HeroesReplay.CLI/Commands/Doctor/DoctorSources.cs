@@ -12,6 +12,7 @@ using HeroesReplay.CLI.Commands.Update;
 using HeroesReplay.CLI.Output;
 using HeroesReplay.Core.Configuration;
 using HeroesReplay.Core.Doctor;
+using HeroesReplay.Core.GameClient;
 using HeroesReplay.Core.Obs;
 using HeroesReplay.Core.Obs.Inspection;
 using HeroesReplay.Core.Requests;
@@ -190,6 +191,13 @@ public static class DoctorRun
             Logs = Read("role logs", unread, () => RoleLogScan.Scan(logs, now, doctor)) ?? [],
             Downloads = Read("Data\\Standard", unread, () =>
                 DoctorFiles.Replays(data == null ? null : settings.StandardReplayCachePath, since)
+            ),
+            ClientUpdate = Read("client update", unread, () =>
+                ClientUpdateWatch.Warning(
+                    ClientUpdateWatch.Read(data),
+                    InstalledClientCatalog.FileVersions(settings.Location?.GameInstallDirectory),
+                    now
+                )
             ),
             Quota = Read("youtube quota", unread, () => DoctorFiles.ReadQuota(data)),
             UploadRetries = DoctorFiles.CountRetries(data),

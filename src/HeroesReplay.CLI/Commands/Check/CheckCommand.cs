@@ -70,7 +70,7 @@ public class CheckCommand : Command
         ),
         new(
             "client",
-            "Verify windowed 1080p and AhliObs in Heroes of the Storm Variables.txt.",
+            "Verify windowed 1080p and AhliObs in Heroes of the Storm Variables.txt. Warns when Heroes Profile has listed replays on a build newer than the installed client for 3 h (Battle.net has not updated the game; nothing clicks Update).",
             CheckClientAsync,
             InAll: true
         ),
@@ -775,14 +775,35 @@ public class CheckCommand : Command
                 provider.GetRequiredService<StormClientConfigurator>();
             ClientStatusResult status = configurator.GetStatus();
             string extra = status.HotSRunning ? " HotS is running." : string.Empty;
-            if (status.MatchesPreset)
+            AppSettings settings = provider.GetRequiredService<AppSettings>();
+            string update = ClientUpdateWatch.Warning(
+                ClientUpdateWatch.Read(settings.Location?.DataDirectory),
+                InstalledClientCatalog.FileVersions(settings.Location?.GameInstallDirectory),
+                DateTimeOffset.UtcNow
+            );
+            if (!status.MatchesPreset)
+            {
+                return Task.FromResult(
+                    new CheckResult(
+                        "client",
+                        false,
+                        string.Join("; ", status.Mismatches)
+                            + extra
+                            + (update == null ? string.Empty : " " + update),
+                        CheckCodes.ClientPresetMismatch
+                    )
+                );
+            }
+
+            // #486: a patch Battle.net has not installed. A warning: the client still works.
+            if (update != null)
             {
                 return Task.FromResult(
                     new CheckResult(
                         "client",
                         true,
-                        $"Windowed 1080p + AhliObs match.{extra}",
-                        CheckCodes.ClientOk
+                        $"{WarningPrefix}{update} Windowed 1080p + AhliObs match.{extra}",
+                        CheckCodes.ClientUpdatePending
                     )
                 );
             }
@@ -790,9 +811,9 @@ public class CheckCommand : Command
             return Task.FromResult(
                 new CheckResult(
                     "client",
-                    false,
-                    string.Join("; ", status.Mismatches) + extra,
-                    CheckCodes.ClientPresetMismatch
+                    true,
+                    $"Windowed 1080p + AhliObs match.{extra}",
+                    CheckCodes.ClientOk
                 )
             );
         }

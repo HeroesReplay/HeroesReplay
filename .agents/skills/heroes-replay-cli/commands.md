@@ -175,13 +175,13 @@ Call Helix GetUsers (and Predictions when enabled) for the configured channel.
 
 ## `check client`
 
-Verify windowed 1080p and AhliObs in Heroes of the Storm Variables.txt.
+Verify windowed 1080p and AhliObs in Heroes of the Storm Variables.txt. Warns when Heroes Profile has listed replays on a build newer than the installed client for 3 h (Battle.net has not updated the game; nothing clicks Update).
 
 - **Options:** `--output` (`-o`)
 - **Before:** None.
 - **Changes:** Nothing. Reads `Variables.txt` and the AhliObs interface.
 - **Exit:** 0 when the check passes (a warning passes), 1 when it fails or on a parse error.
-- **Codes:** `check.client.ok`, `check.client.preset_mismatch`, `check.client.error`
+- **Codes:** `check.client.ok`, `check.client.preset_mismatch`, `check.client.update_pending`, `check.client.error`
 
 ## `check connectivity`
 
@@ -271,7 +271,7 @@ Report whether this machine and its HeroesReplay stack are healthy, read-only: r
 - **Before:** None. Not elevated. Safe on DESKTOP-8SJEK72 while it streams. Network for `check connectivity` and one GitHub API GET (`update check`); OBS is read only when obs64 runs.
 - **Changes:** Nothing. Read only (#634): `services status`'s report, the `check` targets connectivity, storage, autostart, ffmpeg, runtime and config, `obs status`, the read-only `obs inspect` (Get requests only, `ObsReadOnly`), `update check`, `status.json`, `supervisor.json`, the role logs (opened shared, never by size), `apply-release*.log`, `Data\Standard`, the YouTube quota, retry and publication files, `requests.json`, `MachineHealth`, and Windows (System and Application events, two registry keys opened read-only, volumes, adapters). No websocket write, role control, Aspire or otel query, or quota-spending YouTube call; secrets are masked. Each slow read has `Doctor:ReadTimeout` (15 s), the run `Doctor:Timeout` (60 s); thresholds are `Doctor:*`.
 - **Exit:** 0 GREEN, 1 AMBER (a warning), 2 RED (a failure). 1 also on a parse error.
-- **Codes:** `doctor.healthy`, `doctor.machine.commit`, `doctor.machine.memory`, `doctor.machine.uptime`, `doctor.machine.reboot_pending`, `doctor.machine.shutdowns`, `doctor.machine.crashes`, `doctor.machine.network`, `doctor.machine.processes`, `doctor.machine.connectivity`, `doctor.machine.autostart`, `doctor.machine.windows`, `doctor.machine.sources`, `doctor.roles.health`, `doctor.roles.restarts`, `doctor.roles.errors`, `doctor.roles.warnings`, `doctor.roles.loops`, `doctor.roles.events`, `doctor.supervisor.running`, `doctor.supervisor.obs_watchdog`, `doctor.obs.stream`, `doctor.obs.arm`, `doctor.obs.dropped_frames`, `doctor.obs.selection`, `doctor.obs.inspect`, `doctor.spectate.status_file`, `doctor.spectate.sessions`, `doctor.spectate.stream_hold`, `doctor.spectate.clips`, `doctor.spectate.ffmpeg`, `doctor.download.newest`, `doctor.youtube.uploads`, `doctor.youtube.paused`, `doctor.youtube.retries`, `doctor.youtube.publication`, `doctor.twitch.requests`, `doctor.release.update`, `doctor.release.rollback`, `doctor.release.runtime`, `doctor.release.config`, `doctor.storage.disk`, `doctor.storage.housekeeping`
+- **Codes:** `doctor.healthy`, `doctor.machine.commit`, `doctor.machine.memory`, `doctor.machine.uptime`, `doctor.machine.reboot_pending`, `doctor.machine.shutdowns`, `doctor.machine.crashes`, `doctor.machine.network`, `doctor.machine.processes`, `doctor.machine.connectivity`, `doctor.machine.autostart`, `doctor.machine.windows`, `doctor.machine.sources`, `doctor.roles.health`, `doctor.roles.restarts`, `doctor.roles.errors`, `doctor.roles.warnings`, `doctor.roles.loops`, `doctor.roles.events`, `doctor.supervisor.running`, `doctor.supervisor.obs_watchdog`, `doctor.obs.stream`, `doctor.obs.arm`, `doctor.obs.dropped_frames`, `doctor.obs.selection`, `doctor.obs.inspect`, `doctor.spectate.status_file`, `doctor.spectate.sessions`, `doctor.spectate.stream_hold`, `doctor.spectate.clips`, `doctor.spectate.ffmpeg`, `doctor.download.newest`, `doctor.download.client_update`, `doctor.youtube.uploads`, `doctor.youtube.paused`, `doctor.youtube.retries`, `doctor.youtube.publication`, `doctor.twitch.requests`, `doctor.release.update`, `doctor.release.rollback`, `doctor.release.runtime`, `doctor.release.config`, `doctor.storage.disk`, `doctor.storage.housekeeping`
 
 ## `client configure`
 

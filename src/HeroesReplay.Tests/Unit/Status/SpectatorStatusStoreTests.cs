@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
+using System.Threading;
 using HeroesReplay.Core.Status;
 using Xunit;
 
@@ -87,7 +87,7 @@ public class SpectatorStatusStoreTests
     }
 
     [Fact]
-    public async Task Patch_ReplacesFileWhileAReaderHoldsIt()
+    public void Patch_ReplacesFileWhileAReaderHoldsIt()
     {
         string path = Path.Combine(
             Path.GetTempPath(),
@@ -98,12 +98,28 @@ public class SpectatorStatusStoreTests
             var store = new SpectatorStatusStore(path);
             store.Patch(status => status.Phase = "Loading");
 
-            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-            Task write = Task.Run(() => store.Patch(status => status.Phase = "TimerDetected"));
-            await Task.Delay(200);
+            // The writer retries for about 3 s. It and the release run on their own threads, not
+            // the thread pool: with the unit tests in parallel, a pool continuation that released
+            // the file could start after the retries were spent (CI, 2026-12-16 and 12-17).
+            var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            Exception failure = null;
+            var writer = new Thread(() =>
+            {
+                try
+                {
+                    store.Patch(status => status.Phase = "TimerDetected");
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+            });
+            writer.Start();
+            Thread.Sleep(200);
             held.Dispose();
 
-            await write.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(writer.Join(TimeSpan.FromSeconds(10)));
+            Assert.Null(failure);
             Assert.Equal("TimerDetected", store.Read().Phase);
         }
         finally
