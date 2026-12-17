@@ -106,11 +106,7 @@ public static class HighlightLines
 
         if (context.Insights.Pirates?.Pirates == true)
         {
-            parts.Add(
-                context.Insights.Pirates.Carrier == "Medivh"
-                    ? "Juice Pirates (Medivh portal backdoors)"
-                    : "Juice Pirates (Medivac backdoors)"
-            );
+            parts.Add("Juice Pirates (Medivac backdoors)");
         }
 
         foreach (

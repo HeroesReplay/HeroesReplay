@@ -6,10 +6,13 @@ using HeroesReplay.Core.Analysis.Insights.Snapshot;
 namespace HeroesReplay.Core.Analysis.Insights.Pirates;
 
 /// <summary>
-/// Finds a Juice Pirates game (<see cref="PirateInsights"/>). A team qualifies with a carrier (Lt.
-/// Morales who took Medivac Dropship, or Medivh), at least <see cref="PirateInsightSettings.MinRaids"/>
-/// raids, and a big share of the game's structure damage
-/// (<see cref="PirateInsightSettings.MinStructureDamageShare"/>).
+/// Finds a Juice Pirates game (<see cref="PirateInsights"/>): the structure-race cheese where Lt.
+/// Morales flies the team onto enemy forts, keeps and the core with Medivac Dropship and Tyrael's
+/// Sanctification keeps them alive while they burn the building. The heroes alone prove nothing:
+/// a team qualifies only with Lt. Morales who took Medivac Dropship, Tyrael who took
+/// Sanctification (<see cref="PirateInsightSettings.RequireSanctification"/>), at least
+/// <see cref="PirateInsightSettings.MinRaids"/> raids, and a big share of the game's structure
+/// damage (<see cref="PirateInsightSettings.MinStructureDamageShare"/>).
 /// <para>
 /// A dive: from gates open, sampled every <see cref="PirateInsightSettings.SampleEvery"/>, at least
 /// <see cref="PirateInsightSettings.MinDivers"/> of the team's heroes within
@@ -21,15 +24,24 @@ namespace HeroesReplay.Core.Analysis.Insights.Pirates;
 /// <see cref="PirateInsightSettings.MinDefendersAlive"/> enemy heroes alive somewhere else.
 /// </para>
 /// <para>
-/// A raid: a dive with the carrier in it (for Lt. Morales, once her team has level 10 and the
-/// Medivac) that destroys at least
-/// <see cref="PirateInsightSettings.MinRaidStructures"/> towers, forts or keeps. Three heroes
-/// pushing a fort while the enemy takes an objective is a dive too, and that alone named replay
-/// 66787940 (a Medivh game with no backdoor) Juice Pirates.
+/// A raid: a dive the Medivac flew in (a drop-off within
+/// <see cref="PirateInsightSettings.DropRadius"/> of the building, at most
+/// <see cref="PirateInsightSettings.DropLead"/> before or during the dive), with Lt. Morales and
+/// Tyrael at the building, that destroys at least <see cref="PirateInsightSettings.MinRaidStructures"/>
+/// towers, forts, keeps or the core. Walking up to a fort while the enemy takes an objective is a
+/// push, not a raid: that named replay 66787940 and replay 67179716 (both Medivh games, with no
+/// Medivac in them) Juice Pirates.
+/// </para>
+/// <para>
+/// Sanctification's casts are not checked: the replay keeps no unit for it, only the ability
+/// order, whose link changes with the build.
 /// </para>
 /// </summary>
 public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
 {
+    private const string Morales = "Lt. Morales";
+    private const string Tyrael = "Tyrael";
+
     private readonly PirateInsightSettings settings;
 
     public PirateAnalyzer(PirateInsightSettings settings)
@@ -56,18 +68,18 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
             List<SnapshotPlayer> crew = snapshot
                 .Players.Where(player => player.Team == team)
                 .ToList();
-            SnapshotPlayer carrier = Carrier(crew);
+            SnapshotPlayer carrier = crew.FirstOrDefault(player =>
+                Is(player, Morales) && HasTalent(player, settings.MedivacTalent)
+            );
             if (carrier == null)
             {
                 continue;
             }
 
-            // Medivac Dropship is Lt. Morales' heroic: before level 10 she cannot fly anyone in.
-            // Medivh's portal is a basic ability.
-            TimeSpan flying = Is(carrier, "Lt. Morales")
-                ? HeroicAt(snapshot, team)
-                : snapshot.GatesOpen;
-            List<PirateDive> log = Dives(snapshot, team, carrier.Index, flying);
+            SnapshotPlayer tyrael = crew.FirstOrDefault(player =>
+                Is(player, Tyrael) && HasTalent(player, settings.SanctificationTalent)
+            );
+            List<PirateDive> log = Dives(snapshot, team, carrier.Index, tyrael?.Index);
             int raids = log.Count(dive => dive.Raid);
             if (
                 best != null
@@ -80,15 +92,19 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
             double share = StructureDamageShare(snapshot, team);
             best = new PirateInsights
             {
-                Pirates = raids >= settings.MinRaids && share >= settings.MinStructureDamageShare,
+                Pirates =
+                    raids >= settings.MinRaids
+                    && share >= settings.MinStructureDamageShare
+                    && (tyrael != null || !settings.RequireSanctification),
                 Team = team,
                 Carrier = carrier.Hero.Name,
-                Sanctification = crew.Any(player =>
-                    Is(player, "Tyrael") && HasTalent(player, settings.SanctificationTalent)
-                ),
+                Sanctification = tyrael != null,
                 Heroes = crew.Select(player => player.Hero?.Name)
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .ToArray(),
+                MedivacDrops = (snapshot.MedivacDrops ?? Array.Empty<MedivacDrop>()).Count(drop =>
+                    drop.Team == team
+                ),
                 Dives = log.Count,
                 Raids = raids,
                 DiveLog = log,
@@ -100,19 +116,6 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
         return best ?? new PirateInsights();
     }
 
-    private SnapshotPlayer Carrier(IReadOnlyList<SnapshotPlayer> crew)
-    {
-        SnapshotPlayer morales = crew.FirstOrDefault(player =>
-            Is(player, "Lt. Morales") && HasTalent(player, settings.MedivacTalent)
-        );
-        if (morales != null)
-        {
-            return morales;
-        }
-
-        return settings.Medivh ? crew.FirstOrDefault(player => Is(player, "Medivh")) : null;
-    }
-
     private static double StructureDamageShare(ReplaySnapshot snapshot, int team)
     {
         double ours = snapshot
@@ -122,19 +125,7 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
         return all <= 0 ? 0 : ours / all;
     }
 
-    /// <summary>When the team reached level 10, or the end when it never did.</summary>
-    private static TimeSpan HeroicAt(ReplaySnapshot snapshot, int team) =>
-        snapshot.TeamLevels != null
-        && snapshot.TeamLevels.TryGetValue(team, out IReadOnlyDictionary<int, TimeSpan> levels)
-        && levels != null
-            ? levels
-                .Where(level => level.Key >= 10)
-                .Select(level => level.Value)
-                .DefaultIfEmpty(snapshot.End)
-                .Min()
-            : snapshot.GatesOpen;
-
-    private List<PirateDive> Dives(ReplaySnapshot snapshot, int team, int carrier, TimeSpan flying)
+    private List<PirateDive> Dives(ReplaySnapshot snapshot, int team, int carrier, int? tyrael)
     {
         int enemy = 1 - team;
         int[] attackers = snapshot
@@ -179,15 +170,18 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
 
             streak++;
             int divers = Near(snapshot, attackers, target.Value, time, settings.Radius);
-            bool carrierHere =
-                snapshot.Positions.TryGet(carrier, time, out MapPoint carrierAt)
-                && carrierAt.DistanceTo(target.Value) <= settings.StructureRadius;
+            bool carrierHere = At(snapshot, carrier, target.Value, time);
+            bool tyraelHere = tyrael is int index && At(snapshot, index, target.Value, time);
+            bool dropHere = Dropped(snapshot, team, target.Value, time);
             if (open != null && time - open.End < settings.DiveGap)
             {
                 // Still the same dive (or a new streak close enough to be part of it).
                 open.End = time;
                 open.Divers = Math.Max(open.Divers, divers);
                 open.Carrier |= carrierHere;
+                open.Tyrael |= tyraelHere;
+                open.Medivac |= dropHere;
+                open.Targets.Add(target.Value);
                 continue;
             }
 
@@ -203,17 +197,21 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
                 End = time,
                 Divers = divers,
                 Carrier = carrierHere,
+                Tyrael = tyraelHere,
+                Medivac = dropHere,
             };
+            open.Targets.Add(target.Value);
             windows.Add(open);
         }
 
         return windows
             .Select(window =>
             {
-                int structures = Structures(snapshot, attackers, enemy, window);
+                int structures = Structures(snapshot, attackers, enemy, core, window);
                 bool raid =
-                    window.End >= flying
-                    && (window.Carrier || !settings.CarrierMustDive)
+                    window.Medivac
+                    && window.Carrier
+                    && (window.Tyrael || !settings.RequireSanctification)
                     && structures >= settings.MinRaidStructures;
                 return new PirateDive(
                     window.Start,
@@ -222,20 +220,46 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
                     window.Carrier,
                     structures,
                     raid
-                );
+                )
+                {
+                    Medivac = window.Medivac,
+                    Tyrael = window.Tyrael,
+                };
             })
             .ToList();
     }
 
     /// <summary>
-    /// The enemy towers, forts and keeps that fell during the dive with a pirate hero close by and
-    /// no last hit from the defenders' side.
+    /// The team's Medivac set down within <see cref="PirateInsightSettings.DropRadius"/> of the
+    /// target in the <see cref="PirateInsightSettings.DropLead"/> before this sample.
     /// </summary>
-    private int Structures(ReplaySnapshot snapshot, int[] attackers, int enemy, Window window)
+    private bool Dropped(ReplaySnapshot snapshot, int team, MapPoint target, TimeSpan time) =>
+        (snapshot.MedivacDrops ?? Array.Empty<MedivacDrop>()).Any(drop =>
+            drop.Team == team
+            && drop.Time <= time
+            && drop.Time >= time - settings.DropLead
+            && drop.Point.DistanceTo(target) <= settings.DropRadius
+        );
+
+    private bool At(ReplaySnapshot snapshot, int player, MapPoint target, TimeSpan time) =>
+        snapshot.Positions.TryGet(player, time, out MapPoint at)
+        && at.DistanceTo(target) <= settings.StructureRadius;
+
+    /// <summary>
+    /// The enemy towers, forts and keeps that fell during the dive with a pirate hero close by and
+    /// no last hit from the defenders' side, and the core when it fell to the dive.
+    /// </summary>
+    private int Structures(
+        ReplaySnapshot snapshot,
+        int[] attackers,
+        int enemy,
+        MapPoint core,
+        Window window
+    )
     {
         TimeSpan from = window.Start - settings.SampleEvery;
         TimeSpan to = window.End + settings.RaidGrace;
-        return (snapshot.StructureLosses ?? Array.Empty<StructureLoss>()).Count(loss =>
+        int buildings = (snapshot.StructureLosses ?? Array.Empty<StructureLoss>()).Count(loss =>
             loss.Team == enemy
             && loss.Time >= from
             && loss.Time <= to
@@ -245,6 +269,12 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
                 || Near(snapshot, attackers, loss.Point, loss.Time, settings.StructureRadius) > 0
             )
         );
+        bool sunk =
+            snapshot.CoreLostBy == enemy
+            && snapshot.End >= from
+            && snapshot.End <= to
+            && window.Targets.Any(target => target.DistanceTo(core) <= settings.Radius);
+        return buildings + (sunk ? 1 : 0);
     }
 
     private static IEnumerable<MapPoint> Targets(
@@ -295,5 +325,8 @@ public sealed class PirateAnalyzer : IInsightAnalyzer<PirateInsights>
         public TimeSpan End { get; set; }
         public int Divers { get; set; }
         public bool Carrier { get; set; }
+        public bool Tyrael { get; set; }
+        public bool Medivac { get; set; }
+        public List<MapPoint> Targets { get; } = new();
     }
 }

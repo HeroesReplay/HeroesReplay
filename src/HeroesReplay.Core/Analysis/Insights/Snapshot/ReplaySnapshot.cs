@@ -42,6 +42,12 @@ public sealed record ReplaySnapshot
     public IReadOnlyList<TowerLoss> TowerLosses { get; init; } = Array.Empty<TowerLoss>();
 
     /// <summary>
+    /// Where each Lt. Morales Medivac Dropship landed (its
+    /// <c>MedicMedivacDropshipDropoffLocationUnit</c>): the team that flew in, when, and where.
+    /// </summary>
+    public IReadOnlyList<MedivacDrop> MedivacDrops { get; init; } = Array.Empty<MedivacDrop>();
+
+    /// <summary>
     /// Towers, forts and keeps destroyed, in time order, where they stood and who landed the last
     /// hit: the raw material of a Juice Pirates raid (<c>PirateAnalyzer</c>).
     /// </summary>
@@ -166,6 +172,9 @@ public sealed record TownLoss(int TownId, int Team, bool Keep, TimeSpan Time);
 
 /// <summary>A tower destroyed.</summary>
 public sealed record TowerLoss(int Team, TimeSpan Time);
+
+/// <summary>A Medivac Dropship of <paramref name="Team"/> set down at <paramref name="Point"/>.</summary>
+public sealed record MedivacDrop(int Team, TimeSpan Time, MapPoint Point);
 
 /// <summary>
 /// A tower, fort or keep of <see cref="Team"/> destroyed at <see cref="Point"/>.

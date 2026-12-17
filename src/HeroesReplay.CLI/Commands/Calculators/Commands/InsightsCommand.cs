@@ -281,7 +281,7 @@ public class InsightsCommand : Command
                 }
 
                 parts.Add(
-                    $"{(insights.Pirates.Pirates ? "JUICE PIRATES" : "carrier")} {insights.Pirates.Carrier} dives {insights.Pirates.Dives} raids {insights.Pirates.Raids} structure share {insights.Pirates.StructureDamageShare:P0}{(insights.Pirates.Sanctification ? " +sanct" : string.Empty)} [{string.Join(", ", insights.Pirates.Heroes)}] {{{string.Join("; ", insights.Pirates.DiveLog.Select(PirateDiveText))}}}"
+                    $"{(insights.Pirates.Pirates ? "JUICE PIRATES" : "carrier")} {insights.Pirates.Carrier} medivacs {insights.Pirates.MedivacDrops} dives {insights.Pirates.Dives} raids {insights.Pirates.Raids} structure share {insights.Pirates.StructureDamageShare:P0}{(insights.Pirates.Sanctification ? " +sanct" : string.Empty)} [{string.Join(", ", insights.Pirates.Heroes)}] {{{string.Join("; ", insights.Pirates.DiveLog.Select(PirateDiveText))}}}"
                 );
             }
 
@@ -547,10 +547,12 @@ public class InsightsCommand : Command
             counts[key] = counts.GetValueOrDefault(key) + 1;
     }
 
-    /// <summary><c>12:04-12:40 x4 carrier 3 bldg RAID</c>: one dive of the pirate dive log.</summary>
+    /// <summary>
+    /// <c>12:04-12:40 x4 medivac carrier tyrael 3 bldg RAID</c>: one dive of the pirate dive log.
+    /// </summary>
     private static string PirateDiveText(Core.Analysis.Insights.Pirates.PirateDive dive) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"{dive.Start:mm\\:ss}-{dive.End:mm\\:ss} x{dive.Divers}{(dive.Carrier ? " carrier" : string.Empty)} {dive.Structures} bldg{(dive.Raid ? " RAID" : string.Empty)}"
+            $"{dive.Start:mm\\:ss}-{dive.End:mm\\:ss} x{dive.Divers}{(dive.Medivac ? " medivac" : string.Empty)}{(dive.Carrier ? " carrier" : string.Empty)}{(dive.Tyrael ? " tyrael" : string.Empty)} {dive.Structures} bldg{(dive.Raid ? " RAID" : string.Empty)}"
         );
 }

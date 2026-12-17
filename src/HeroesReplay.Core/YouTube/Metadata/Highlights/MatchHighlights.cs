@@ -97,7 +97,6 @@ public sealed class MatchHighlights : IHighlightSource
         pirates.Carrier switch
         {
             "Lt. Morales" => "Juice Pirates: Lt. Morales flies the crew in",
-            "Medivh" => "Juice Pirates: Medivh portals the crew in",
             _ => "Juice Pirates",
         };
 }
