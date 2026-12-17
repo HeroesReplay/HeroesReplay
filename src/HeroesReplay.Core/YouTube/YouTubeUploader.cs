@@ -80,6 +80,20 @@ public class YouTubeUploader : IYouTubeUploader
     private readonly ConcurrentDictionary<string, byte> incompleteSessions = new(
         StringComparer.Ordinal
     );
+
+    /// <summary>
+    /// The last "already has YouTube video" state logged for each recording (#633): an entry
+    /// that waits for YouTube to report it public is offered on every pass.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string> onChannelLogged = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Lock libraryGate = new();
+    private (
+        DateTime Written,
+        long Length,
+        Dictionary<string, YouTubeLibraryVideo> Videos
+    ) libraryRead;
     private readonly List<DateTimeOffset> publicAtUtc = new();
     private readonly List<bool> publicRequested = new();
     private Dictionary<string, UploadAttemptManifest> interruptedInPass;
@@ -332,6 +346,7 @@ public class YouTubeUploader : IYouTubeUploader
         {
             waits.Clear(recording.FullName);
             RememberUploaded(entry);
+            await RefreshPrivacyFromLibraryAsync(entryFile, entry).ConfigureAwait(false);
             if (
                 UploadVisibility.CountsAsPublic(
                     entry.ActualPrivacyStatus,
@@ -340,22 +355,33 @@ public class YouTubeUploader : IYouTubeUploader
             )
             {
                 logger.LogInformation(
-                    "Replay {ReplayId} already has public YouTube video {VideoId}. Marking the entry uploaded.",
-                    entry.ReplayId,
+                    "{Video} already has public YouTube video {VideoId}. Marking the entry uploaded.",
+                    VideoLabel(entry),
                     entry.VideoId
                 );
                 MarkEntryUploaded(entryFile, recording.Directory);
+                onChannelLogged.TryRemove(recording.FullName, out _);
             }
             else
             {
-                logger.LogInformation(
-                    "Replay {ReplayId} already has YouTube video {VideoId} at {Privacy}. It is not inserted again.",
-                    entry.ReplayId,
-                    entry.VideoId,
-                    string.IsNullOrWhiteSpace(entry.ActualPrivacyStatus)
-                        ? UploadVisibility.Staged
-                        : entry.ActualPrivacyStatus
-                );
+                string privacy = string.IsNullOrWhiteSpace(entry.ActualPrivacyStatus)
+                    ? UploadVisibility.Staged
+                    : entry.ActualPrivacyStatus;
+                // Every pass offers it again until YouTube reports it public: logged once per state.
+                string state = entry.VideoId + "|" + privacy;
+                if (
+                    !onChannelLogged.TryGetValue(recording.FullName, out string logged)
+                    || !string.Equals(logged, state, StringComparison.Ordinal)
+                )
+                {
+                    onChannelLogged[recording.FullName] = state;
+                    logger.LogInformation(
+                        "{Video} already has YouTube video {VideoId} at {Privacy}. It is not inserted again; the entry is marked uploaded once YouTube reports it public.",
+                        VideoLabel(entry),
+                        entry.VideoId,
+                        privacy
+                    );
+                }
             }
 
             return UploadOutcome.Done;
@@ -1367,7 +1393,9 @@ public class YouTubeUploader : IYouTubeUploader
                 interruptedInPass = null;
             }
 
-            LogPublicationHealth(pending.Count, pending, sentNow > 0);
+            // Pending is what still needs a videos.insert: an entry with a video id is on the
+            // channel and only waits for its publish time, and one marked uploaded is done (#633).
+            LogPublicationHealth(pending.Count(AwaitsInsert), pending, sentNow > 0);
         }
 
         // A dry run passes only when the role starts. Its planned recordings age out here too,
@@ -2399,6 +2427,97 @@ public class YouTubeUploader : IYouTubeUploader
         waits.Clear(recording.FullName);
         RecordWork?.Invoke();
         SweepRetention();
+    }
+
+    /// <summary>
+    /// An entry with a video id waits for YouTube to report it public, and only the insert
+    /// response wrote its privacy. A video inserted private with a publish time goes public later,
+    /// and the library pass records that in <c>youtube-library.jsonl</c> from <c>videos.list</c>
+    /// but reads only uploaded entries. So a clip whose <c>clip.mp4</c> stays was offered on every
+    /// pass at the privacy of its insert (#633). The entry takes the privacy the library last read
+    /// for its video, and is saved when that differs. No YouTube call.
+    /// </summary>
+    private async Task RefreshPrivacyFromLibraryAsync(FileInfo entryFile, YouTubeEntry entry)
+    {
+        string listed;
+        try
+        {
+            listed = LibraryPrivacy(entry.VideoId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "Could not read the YouTube library record.");
+            return;
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(listed)
+            || string.Equals(listed, entry.ActualPrivacyStatus, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
+
+        logger.LogInformation(
+            "{Video}: YouTube video {VideoId} is {Privacy} in the library record (the entry said {Was}).",
+            VideoLabel(entry),
+            entry.VideoId,
+            listed,
+            string.IsNullOrWhiteSpace(entry.ActualPrivacyStatus)
+                ? UploadVisibility.Staged
+                : entry.ActualPrivacyStatus
+        );
+        entry.ActualPrivacyStatus = listed;
+        await File.WriteAllTextAsync(
+                entryFile.FullName,
+                JsonSerializer.Serialize(entry, YouTubeJsonContext.Indented.YouTubeEntry),
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+    }
+
+    private bool AwaitsInsert(string recording)
+    {
+        string directory = Path.GetDirectoryName(recording);
+        string entryFileName = settings.YouTube.EntryFileName;
+        return !string.IsNullOrWhiteSpace(directory)
+            && File.Exists(Path.Combine(directory, entryFileName))
+            && !PendingUploadSize.IsInserted(directory, entryFileName);
+    }
+
+    /// <summary>The privacy <c>youtube-library.jsonl</c> last recorded for a video, or null.</summary>
+    private string LibraryPrivacy(string videoId)
+    {
+        string path = YouTubeLibraryRecord.PathFor(settings.Location?.DataDirectory);
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(videoId))
+        {
+            return null;
+        }
+
+        var file = new FileInfo(path);
+        if (!file.Exists)
+        {
+            return null;
+        }
+
+        Dictionary<string, YouTubeLibraryVideo> videos;
+        lock (libraryGate)
+        {
+            if (
+                libraryRead.Videos == null
+                || libraryRead.Written != file.LastWriteTimeUtc
+                || libraryRead.Length != file.Length
+            )
+            {
+                libraryRead = (file.LastWriteTimeUtc, file.Length, YouTubeLibraryRecord.Read(path));
+            }
+
+            videos = libraryRead.Videos;
+        }
+
+        return videos.TryGetValue(videoId.Trim(), out YouTubeLibraryVideo video)
+            ? video?.PrivacyStatus
+            : null;
     }
 
     /// <summary>"Replay 123" for a full match, "Clip of replay 123" for a clip (#535).</summary>

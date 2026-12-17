@@ -290,6 +290,150 @@ public sealed class UploaderPassTests : IDisposable
         Assert.False(YouTubeVideoFacts.IsClip(null));
     }
 
+    /// <summary>
+    /// #633: prod's replay 67114034. Its clip was inserted private with a publish time, and the
+    /// library pass later read it public, but the clip's own entry kept the insert's "private", so
+    /// every pass offered <c>clip.mp4</c> again and logged it as the replay's video. Now the entry
+    /// takes the library's privacy, is marked uploaded once, and leaves the pending clips.
+    /// </summary>
+    [Fact]
+    public async Task AClipTheLibraryReadsPublic_IsMarkedUploadedOnce_AndLeavesThePending()
+    {
+        AppSettings settings = Settings(live: true);
+        string match = await StageAsync(settings, 67114034, "Cursed Hollow");
+        string context = Path.GetDirectoryName(match);
+        string clip = await StageClipAsync(context, 67114034, "pentakill", "Valla", 612);
+        await SetVideoIdAsync(clip, "clip-633");
+        YouTubeLibraryRecord.Append(
+            YouTubeLibraryRecord.PathFor(root),
+            new YouTubeLibraryVideo
+            {
+                VideoId = "clip-633",
+                ReplayId = 67114034,
+                Kind = YouTubeLibraryRecord.Clip,
+                PrivacyStatus = "public",
+            }
+        );
+        YouTubeUploader uploader = Uploader(settings);
+
+        Assert.Equal(UploadOutcome.Done, await uploader.ProcessRecordingAsync(clip));
+
+        string clipFolder = Path.GetDirectoryName(clip);
+        Assert.False(File.Exists(Path.Combine(clipFolder, "youtube-entry.json")));
+        YouTubeEntry uploaded = System.Text.Json.JsonSerializer.Deserialize(
+            await File.ReadAllTextAsync(Path.Combine(clipFolder, "youtube-entry-uploaded.json")),
+            YouTubeJsonContext.Default.YouTubeEntry
+        );
+        Assert.Equal("clip-633", uploaded.VideoId);
+        Assert.Equal("public", uploaded.ActualPrivacyStatus);
+        Assert.Empty(
+            PendingYouTubeUpload.FindClips(
+                settings.ContextsDirectory,
+                "youtube-entry.json",
+                "youtube-entry-uploaded.json"
+            )
+        );
+        Assert.Contains(log.Lines, line =>
+            line.StartsWith(
+                "Clip of replay 67114034 already has public YouTube video clip-633",
+                StringComparison.Ordinal
+            )
+        );
+
+        // The replay's own entry never takes the clip's video id.
+        YouTubeEntry replayEntry = System.Text.Json.JsonSerializer.Deserialize(
+            await File.ReadAllTextAsync(Path.Combine(context, "youtube-entry.json")),
+            YouTubeJsonContext.Default.YouTubeEntry
+        );
+        Assert.Null(replayEntry.VideoId);
+    }
+
+    /// <summary>
+    /// #633: a clip still scheduled (private in the library too) waits for its publish time without
+    /// a log line on every pass, and is marked uploaded on the first pass after the library reads
+    /// it public.
+    /// </summary>
+    [Fact]
+    public async Task AScheduledClip_IsLoggedOnce_UntilTheLibraryReadsItPublic()
+    {
+        AppSettings settings = Settings(live: true);
+        string match = await StageAsync(settings, 67114035, "Sky Temple");
+        string clip = await StageClipAsync(
+            Path.GetDirectoryName(match),
+            67114035,
+            "triple-kill",
+            "Jaina",
+            401
+        );
+        await SetVideoIdAsync(clip, "clip-sched");
+        string record = YouTubeLibraryRecord.PathFor(root);
+        YouTubeLibraryRecord.Append(
+            record,
+            new YouTubeLibraryVideo
+            {
+                VideoId = "clip-sched",
+                ReplayId = 67114035,
+                Kind = YouTubeLibraryRecord.Clip,
+                PrivacyStatus = "private",
+            }
+        );
+        YouTubeUploader uploader = Uploader(settings);
+
+        for (int pass = 0; pass < 3; pass++)
+        {
+            Assert.Equal(UploadOutcome.Done, await uploader.ProcessRecordingAsync(clip));
+        }
+
+        string clipFolder = Path.GetDirectoryName(clip);
+        Assert.True(File.Exists(Path.Combine(clipFolder, "youtube-entry.json")));
+        Assert.Single(log.Lines, line =>
+            line.StartsWith(
+                "Clip of replay 67114035 already has YouTube video clip-sched at private.",
+                StringComparison.Ordinal
+            )
+        );
+
+        YouTubeLibraryRecord.Append(
+            record,
+            new YouTubeLibraryVideo
+            {
+                VideoId = "clip-sched",
+                ReplayId = 67114035,
+                Kind = YouTubeLibraryRecord.Clip,
+                PrivacyStatus = "public",
+            }
+        );
+
+        Assert.Equal(UploadOutcome.Done, await uploader.ProcessRecordingAsync(clip));
+        Assert.False(File.Exists(Path.Combine(clipFolder, "youtube-entry.json")));
+        Assert.True(File.Exists(Path.Combine(clipFolder, "youtube-entry-uploaded.json")));
+    }
+
+    /// <summary>
+    /// #633: prod's publication health said pending=53 while those clips were already on the
+    /// channel. A recording whose entry has a video id waits for no insert and is not pending.
+    /// </summary>
+    [Fact]
+    public async Task AClipOnTheChannel_IsNotPublicationPending()
+    {
+        AppSettings settings = Settings(live: true);
+        string match = await StageAsync(settings, 67114036, "Dragon Shire");
+        string context = Path.GetDirectoryName(match);
+        File.Move(
+            Path.Combine(context, "youtube-entry.json"),
+            Path.Combine(context, "youtube-entry-uploaded.json")
+        );
+        File.Delete(match);
+        string clip = await StageClipAsync(context, 67114036, "pentakill", "Zeratul", 733);
+        await SetVideoIdAsync(clip, "clip-pending");
+
+        await Uploader(settings).RunUploadPassAsync();
+
+        string status = await File.ReadAllTextAsync(Path.Combine(root, "publication-status.txt"));
+        Assert.Contains("pending=0", status, StringComparison.Ordinal);
+        Assert.True(File.Exists(clip));
+    }
+
     private static async Task SetVideoIdAsync(string recording, string videoId)
     {
         string path = Path.Combine(Path.GetDirectoryName(recording), "youtube-entry.json");
