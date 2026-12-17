@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -266,6 +267,18 @@ public class HeroesProfileProviderDownloadTests
             Assert.True(await provider.DownloadNextAsync());
 
             Assert.Equal(new[] { 65580002, 65580004 }, service.Downloaded);
+
+            // #615: each replay keeps the pick it was and its two scores beside it.
+            Dictionary<int, ReplayInterestRecord> kept = Directory
+                .EnumerateFiles(root, "*.StormReplay", SearchOption.AllDirectories)
+                .Select(CachedReplayInterest.Read)
+                .Where(record => record != null)
+                .ToDictionary(record => record.ReplayId);
+            Assert.Equal(new[] { 65580002, 65580004 }, kept.Keys.Order());
+            Assert.Equal(HeroesProfileProvider.MatchPick, kept[65580002].Kind);
+            Assert.Equal(HeroesProfileProvider.GameplayPick, kept[65580004].Kind);
+            Assert.True(kept[65580002].Match > 0);
+            Assert.True(kept[65580004].Gameplay > 0);
         }
         finally
         {

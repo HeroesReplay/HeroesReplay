@@ -9,4 +9,5 @@ namespace HeroesReplay.Core.HeroesProfile;
 [JsonSerializable(typeof(PlayerHeroStatsStore.StoredPlayer))]
 [JsonSerializable(typeof(List<DateTimeOffset>))]
 [JsonSerializable(typeof(PlayerPrivacyCursor))]
+[JsonSerializable(typeof(Interest.ReplayInterestRecord))]
 internal sealed partial class HeroesProfileJsonContext : JsonSerializerContext;

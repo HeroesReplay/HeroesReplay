@@ -73,6 +73,25 @@ public sealed class ReplayCacheCleanupTests : IDisposable
     }
 
     [Fact]
+    public void Plan_RemovesInterestScores_OnceTheirReplayIsGone()
+    {
+        // #615: a replay's scores stay while it waits, and go a day after it is gone.
+        Write(Standard, "300_SL_Gold_Dragon Shire_.StormReplay", Now.AddDays(-2));
+        string waiting = Write(Standard, "300_SL_Gold_Dragon Shire_.interest.json", Old);
+        string gone = Write(Standard, "301_SL_Gold_Dragon Shire_.interest.json", Old);
+        string downloading = Write(
+            Standard,
+            "302_SL_Gold_Dragon Shire_.interest.json",
+            Now.AddHours(-1)
+        );
+
+        PrunePlan plan = ReplayCacheCleanup.Plan(Settings(), Now);
+
+        Assert.Contains(plan.Items, item => item.Path == gone);
+        Assert.DoesNotContain(plan.Items, item => item.Path == waiting || item.Path == downloading);
+    }
+
+    [Fact]
     public void ClientBuilds_OnlyCopiesBelowThePatchLineGo_NeverAnInstalledOne()
     {
         string archive = Path.Combine(root, "Clients");

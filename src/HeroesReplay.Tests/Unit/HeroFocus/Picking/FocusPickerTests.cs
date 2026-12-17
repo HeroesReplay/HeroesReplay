@@ -233,9 +233,9 @@ public sealed class FocusPickerTests : IDisposable
         );
 
         Assert.False(fresh.Due);
-        Assert.Equal(102, fresh.Reserved);
+        Assert.Equal(new[] { 102 }, fresh.Reserved);
         Assert.Empty(fresh.Order);
-        Assert.Null(strict.Plan(new[] { 102 }, false).Reserved);
+        Assert.Empty(strict.Plan(new[] { 102 }, false).Reserved);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class FocusPickerTests : IDisposable
         );
         Write(Card(102, Star("Li-Ming", "Wiza", "Ranged Assassin", "Star", 1234)));
 
-        Assert.Equal(102, picker.Plan(new[] { 102 }, false).Reserved);
+        Assert.Equal(new[] { 102 }, picker.Plan(new[] { 102 }, false).Reserved);
     }
 
     [Fact]

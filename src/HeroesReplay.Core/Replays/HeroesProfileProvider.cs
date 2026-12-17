@@ -212,6 +212,9 @@ public class HeroesProfileProvider : IReplayProvider
         FileInfo fileInfo = GetFileInfo(StandardDirectory, replay);
         if (!fileInfo.Exists)
         {
+            ReplayInterestRecord interest =
+                pickedInterest?.ReplayId == replay.Id ? pickedInterest : null;
+            StoreInterest(fileInfo, interest);
             try
             {
                 await DownloadReplayAsync(replay, fileInfo).ConfigureAwait(false);
@@ -227,6 +230,14 @@ public class HeroesProfileProvider : IReplayProvider
                     e.ResponseStatusCode
                 );
                 return false;
+            }
+            finally
+            {
+                // A download that did not finish leaves no scores behind.
+                if (interest != null && !File.Exists(fileInfo.FullName))
+                {
+                    DropInterest(fileInfo);
+                }
             }
         }
 
@@ -834,6 +845,41 @@ public class HeroesProfileProvider : IReplayProvider
         return null;
     }
 
+    /// <summary>Keeps the pick's scores beside the replay before its file appears (#615).</summary>
+    private void StoreInterest(FileInfo replayFile, ReplayInterestRecord interest)
+    {
+        if (interest == null)
+        {
+            return;
+        }
+
+        try
+        {
+            CachedReplayInterest.Write(replayFile.FullName, interest);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(
+                e,
+                "Could not store the interest scores beside replay {ReplayId}.",
+                interest.ReplayId
+            );
+        }
+    }
+
+    /// <summary>Removes the scores of a download that did not finish.</summary>
+    private void DropInterest(FileInfo replayFile)
+    {
+        try
+        {
+            CachedReplayInterest.Delete(replayFile.FullName);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogDebug(e, "Could not remove the interest scores of {File}.", replayFile.Name);
+        }
+    }
+
     private void StoreRequest(FileInfo replayFile, RewardQueueItem item)
     {
         try
@@ -1216,11 +1262,7 @@ public class HeroesProfileProvider : IReplayProvider
         // with both kinds.
         string kind = InterestKind();
         (HeroesProfileReplay Replay, ReplayInterestScore Score) best = scored
-            .OrderByDescending(pair =>
-                kind == GameplayPick ? pair.Score.Gameplay
-                : kind == MatchPick ? pair.Score.Match
-                : pair.Score.Total
-            )
+            .OrderByDescending(pair => RankedBy(pair.Score, kind))
             .ThenByDescending(pair => pair.Score.Total)
             .ThenBy(pair => pair.Replay.Id)
             .First();
@@ -1235,11 +1277,28 @@ public class HeroesProfileProvider : IReplayProvider
                 ", ",
                 scored
                     .Where(pair => pair.Replay.Id != best.Replay.Id)
-                    .Select(pair => $"{pair.Replay.Id} ({pair.Score.Total})")
+                    .Select(pair => $"{pair.Replay.Id} ({RankedBy(pair.Score, kind)})")
             )
+        );
+        pickedInterest = new ReplayInterestRecord(
+            best.Replay.Id,
+            kind ?? "pick",
+            best.Score.Total,
+            best.Score.Gameplay,
+            best.Score.Match,
+            DateTimeOffset.UtcNow
         );
         return (best.Replay, pool.Max(replay => replay.Id));
     }
+
+    /// <summary>The score a pick of <paramref name="kind"/> ranks by, and the one its log prints (#615).</summary>
+    private static int RankedBy(ReplayInterestScore score, string kind) =>
+        kind == GameplayPick ? score.Gameplay
+        : kind == MatchPick ? score.Match
+        : score.Total;
+
+    /// <summary>The last interest pick, written beside its replay when that replay is downloaded (#615).</summary>
+    private ReplayInterestRecord pickedInterest;
 
     internal const string GameplayPick = "hero gameplay pick";
     internal const string MatchPick = "match spectate pick";
