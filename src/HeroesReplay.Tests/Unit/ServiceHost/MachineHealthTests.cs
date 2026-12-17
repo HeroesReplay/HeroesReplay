@@ -44,6 +44,78 @@ public class MachineHealthTests
     }
 
     [Fact]
+    public void Evaluate_AboveTheCommitLimit_SplitsTheCommitAndNamesTheMostHandles()
+    {
+        // #550: production at 22 of 25 GB, with only 10 GB in process private bytes.
+        MachineHealthSnapshot snapshot = Snapshot(
+            usedGb: 11.5,
+            commitGb: 22,
+            agents: 1,
+            conhosts: 12,
+            heroes: 1
+        ) with
+        {
+            KernelPagedBytes = 1536L * 1024 * 1024,
+            KernelNonpagedBytes = 512L * 1024 * 1024,
+            AllProcesses =
+            [
+                new MachineProcessMemory
+                {
+                    Name = "audiodg",
+                    Pid = 6240,
+                    PrivateMegabytes = 100,
+                    Handles = 103_700,
+                },
+                new MachineProcessMemory
+                {
+                    Name = "obs64",
+                    Pid = 3340,
+                    PrivateMegabytes = 2_000,
+                    Handles = 82_000,
+                },
+                new MachineProcessMemory
+                {
+                    Name = "HeroesOfTheStorm_x64",
+                    Pid = 9000,
+                    PrivateMegabytes = 8_140,
+                    Handles = 3_000,
+                },
+                new MachineProcessMemory
+                {
+                    Name = "Idle",
+                    Pid = 0,
+                    PrivateMegabytes = 5_000,
+                },
+            ],
+        };
+
+        MachineHealthReport high = MachineHealth.Evaluate(snapshot, new MachineHealthSettings());
+        MachineHealthReport calm = MachineHealth.Evaluate(
+            snapshot with
+            {
+                CommitBytes = 12 * Gigabyte,
+            },
+            new MachineHealthSettings()
+        );
+
+        Assert.Equal(10_240, high.CommitBreakdown.ProcessPrivateMegabytes);
+        Assert.Equal(1536, high.CommitBreakdown.KernelPagedMegabytes);
+        Assert.Equal(512, high.CommitBreakdown.KernelNonpagedMegabytes);
+        Assert.Equal(22 * 1024 - 10_240 - 2048, high.CommitBreakdown.UnattributedMegabytes);
+        Assert.Equal(new[] { 6240, 3340, 9000 }, high.TopHandles.Select(process => process.Pid));
+        Assert.Contains(
+            "in no process",
+            MachineHealth.DescribeCommit(high.CommitBreakdown, high.CommitMegabytes)
+        );
+        Assert.Equal(
+            "audiodg pid 6240: 103700 handles",
+            MachineHealth.DescribeHandles(high.TopHandles[0])
+        );
+        Assert.Null(calm.CommitBreakdown);
+        Assert.Empty(calm.TopHandles);
+    }
+
+    [Fact]
     public void Evaluate_ValuesAtTheLimitDoNotWarn()
     {
         MachineHealthReport report = MachineHealth.Evaluate(

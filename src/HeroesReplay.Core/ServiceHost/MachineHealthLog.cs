@@ -72,6 +72,18 @@ public sealed class MachineHealthLog
                     string.Join("; ", report.TopConsumers.Select(MachineHealth.DescribeProcess))
                 );
             }
+
+            if (report.CommitBreakdown != null)
+            {
+                // Most of production's commit was in no process's private bytes (#550).
+                logger.LogWarning(
+                    "Machine health: {Commit}. Most handles: {TopHandles}. Report only.",
+                    MachineHealth.DescribeCommit(report.CommitBreakdown, report.CommitMegabytes),
+                    report.TopHandles.Count == 0
+                        ? "unreadable"
+                        : string.Join("; ", report.TopHandles.Select(MachineHealth.DescribeHandles))
+                );
+            }
         }
         catch (Exception e)
         {

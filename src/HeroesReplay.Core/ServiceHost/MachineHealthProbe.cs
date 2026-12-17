@@ -35,6 +35,8 @@ public static class MachineHealthProbe
             PhysicalAvailableBytes = (long)performance.PhysicalAvailable * page,
             CommitBytes = (long)performance.CommitTotal * page,
             CommitLimitBytes = (long)performance.CommitLimit * page,
+            KernelPagedBytes = (long)performance.KernelPaged * page,
+            KernelNonpagedBytes = (long)performance.KernelNonpaged * page,
         };
         return Compose(counters, ProcessTable.Snapshot(), ReadProcessMemory(), settings);
     }
@@ -136,7 +138,7 @@ public static class MachineHealthProbe
     }
 
     // Process.GetProcesses reads the system process list once: the name, pid, private bytes, and
-    // working set of every process come from it, without opening any of them.
+    // working set and handle count of every process come from it, without opening any of them.
     private static List<MachineProcessMemory> ReadProcessMemory()
     {
         var memory = new List<MachineProcessMemory>();
@@ -161,6 +163,7 @@ public static class MachineHealthProbe
                         Pid = process.Id,
                         PrivateMegabytes = process.PrivateMemorySize64 / Megabyte,
                         WorkingSetMegabytes = process.WorkingSet64 / Megabyte,
+                        Handles = process.HandleCount,
                     }
                 );
             }
