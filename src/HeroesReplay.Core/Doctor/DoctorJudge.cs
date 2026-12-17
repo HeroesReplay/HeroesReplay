@@ -749,6 +749,17 @@ public static class DoctorJudge
                 : $"No replay in {downloads?.Directory ?? "Data\\Standard"}.",
             downloads?.Directory
         );
+
+        // #486: replays on a patch Battle.net has not installed are skipped until it does.
+        string update = c.Inputs.ClientUpdate;
+        yield return Check(
+            "download",
+            "client_update",
+            DoctorCodes.DownloadClientUpdate,
+            update == null ? DoctorCheck.Ok : DoctorCheck.Warn,
+            update ?? "No listed replay waits on a Heroes build newer than the installed client.",
+            null
+        );
     }
 
     private static IEnumerable<DoctorCheck> YouTubeChecks(Context c)

@@ -52,6 +52,9 @@ public static class CheckCodes
 
     public const string ClientOk = "check.client.ok";
     public const string ClientPresetMismatch = "check.client.preset_mismatch";
+
+    /// <summary>Heroes Profile lists a build newer than the installed client for hours (#486). A warning.</summary>
+    public const string ClientUpdatePending = "check.client.update_pending";
     public const string ClientError = "check.client.error";
 
     public const string ConnectivityOk = "check.connectivity.ok";
