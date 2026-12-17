@@ -45,6 +45,7 @@ public static class DoctorCodes
     public const string SpectateFfmpeg = "doctor.spectate.ffmpeg";
 
     public const string DownloadNewest = "doctor.download.newest";
+    public const string DownloadClientUpdate = "doctor.download.client_update";
 
     public const string YouTubeUploads = "doctor.youtube.uploads";
     public const string YouTubePaused = "doctor.youtube.paused";

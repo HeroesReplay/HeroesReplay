@@ -57,6 +57,12 @@ public sealed record DoctorInputs
     /// <summary><c>Data\Standard</c>.</summary>
     public ReplayFolderActivity Downloads { get; init; }
 
+    /// <summary>
+    /// <c>ClientUpdateWatch.Warning</c>: a Heroes build Battle.net has not installed for hours
+    /// (#486), or null.
+    /// </summary>
+    public string ClientUpdate { get; init; }
+
     public YouTubeQuotaDay Quota { get; init; }
     public int? UploadRetries { get; init; }
     public IReadOnlyDictionary<string, string> Publication { get; init; } =
