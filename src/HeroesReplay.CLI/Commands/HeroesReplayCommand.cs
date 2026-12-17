@@ -5,6 +5,7 @@ using HeroesReplay.CLI.Commands.Check;
 using HeroesReplay.CLI.Commands.Client;
 using HeroesReplay.CLI.Commands.Config;
 using HeroesReplay.CLI.Commands.Deps;
+using HeroesReplay.CLI.Commands.Doctor;
 using HeroesReplay.CLI.Commands.Focus;
 using HeroesReplay.CLI.Commands.HeroesProfile;
 using HeroesReplay.CLI.Commands.Mcp;
@@ -29,6 +30,7 @@ public class HeroesReplayCommand : RootCommand
         Subcommands.Add(new BuildsCommand());
         Subcommands.Add(new FocusCommand());
         Subcommands.Add(new CheckCommand());
+        Subcommands.Add(new DoctorCommand());
         Subcommands.Add(new ClientCommand());
         Subcommands.Add(new OtelCommand());
         Subcommands.Add(new McpCommand());

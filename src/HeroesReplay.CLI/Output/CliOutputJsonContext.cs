@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using HeroesReplay.CLI.Commands.Check;
 using HeroesReplay.CLI.Commands.Deps;
 using HeroesReplay.CLI.Commands.Obs;
+using HeroesReplay.Core.Doctor;
 using HeroesReplay.Core.Shared;
 
 namespace HeroesReplay.CLI.Output;
@@ -12,6 +13,7 @@ namespace HeroesReplay.CLI.Output;
 /// </summary>
 [JsonSerializable(typeof(CliResult<CheckDetails>))]
 [JsonSerializable(typeof(CliResult<DepsInstallDetails>))]
+[JsonSerializable(typeof(CliResult<DoctorReport>))]
 [JsonSerializable(typeof(CliResult<ObsStatusDetails>))]
 [JsonSerializable(typeof(ObsBundleReport))]
 internal sealed partial class CliOutputJsonContext : JsonSerializerContext;

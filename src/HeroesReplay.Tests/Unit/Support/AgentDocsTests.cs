@@ -118,7 +118,7 @@ public class AgentDocsTests
     public void CommandReference_NamesEveryStableCode()
     {
         var code = new Regex(
-            @"^(check|client|config|deps|download|obs|service|spectate|twitch|youtube)\.[a-z0-9_]+(\.[a-z0-9_]+)?$"
+            @"^(check|client|config|deps|doctor|download|obs|service|spectate|twitch|youtube)\.[a-z0-9_]+(\.[a-z0-9_]+)?$"
         );
         IEnumerable<string> constants = new[]
         {

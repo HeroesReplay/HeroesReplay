@@ -45,11 +45,35 @@ Paths on prod: install `C:\SaltySadism\app`, data `C:\SaltySadism\Data`, state
 `C:\Users\patri\AppData\Local\HeroesReplay` (`%LOCALAPPDATA%\HeroesReplay`), role logs under its
 `logs` folder. Find them again from `services status` if they ever move.
 
-When `heroesreplay doctor` (#634) exists in the installed release, run it first: it is this section as
-one read-only command (`doctor -o json`). Fill in only what it does not report.
-
 PowerShell, from the install folder, `$env:HEROES_REPLAY_ENV='prod'`, each command with `2>$null`
-(HttpClient `info:` lines on stderr make Windows PowerShell report a false NativeCommandError):
+(HttpClient `info:` lines on stderr make Windows PowerShell report a false NativeCommandError).
+
+### 1. `heroesreplay doctor -o json` first
+
+`.\heroesreplay.exe doctor -o json 2>$null` (#634) is this whole section and the Judge below as one
+read-only command, safe while the stream is live (5 to 60 s). It prints the shared envelope:
+`details.verdict` GREEN, AMBER or RED (exit 0, 1, 2), `details.metrics` (roles ready, stream state,
+commit, lowest disk, uptime, spectate sessions and failures, downloads, uploads in 24 h), and
+`details.checks[]`, each `{area, name, code: doctor.<area>.<check>, status: ok|warn|fail, summary,
+evidence}`, plus `details.logs[]` per role (WRN/ERR counts, top messages, loops, event markers). Use
+its verdict as the starting verdict and its `fail` and `warn` checks as the findings; their `code` is
+the finding id. Thresholds are `Doctor:*` in `appsettings.json`, with the baseline below as defaults.
+A `doctor.machine.sources` warning names a read that failed or timed out: collect that one by hand.
+
+It already covers every row of the table, the files list, the role logs, throughput and the machine
+reads below. Collect by hand only what it does not:
+
+- The newest `.mp4` in `Data\Contexts` (under 1 h while matches play).
+- The same `replayId` in one `status.json` phase for over 30 min (a stall).
+- A WRN message that is new, rather than a role's WRN count over its baseline: compare
+  `details.logs[].top` with yesterday's report.
+- Discards rising day over day: `doctor.machine.network` shows today's counts; compare.
+- `supervisor.json` `telemetry`.
+
+### 2. Without `doctor`
+
+A release older than #634 has no `doctor` (`doctor` is an unknown command): collect everything below
+by hand, and judge it by the Judge section.
 
 | Command | Unhealthy when |
 | --- | --- |
@@ -159,6 +183,10 @@ started; known conditions still present. A structured result from the prod agent
                  "summary": "...", "evidence": "..." }],
   "metrics": { "commitPercent": 0, "spectateSessions24h": 0, "downloads24h": 0, "uploads24h": 0 } }
 ```
+
+From `doctor -o json`: `verdict` is `details.verdict`; each `fail` check is a `critical` finding and
+each `warn` one a `warn` finding, with `id` its `code`; the metrics are `details.metrics`
+(`commitPercent`, `spectateSessions`, `downloads`, `uploads`).
 
 ## Known conditions (update this list when one is fixed or accepted)
 
