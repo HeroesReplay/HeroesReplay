@@ -23,6 +23,19 @@ public class DependencyManifestTests
     }
 
     [Fact]
+    public void TheEmbeddedManifest_PinsTheStandaloneAspireCliFromAGitHubRelease()
+    {
+        DependencyPin aspire = DependencyManifest.Aspire;
+
+        Assert.Equal("aspire", aspire.Name);
+        Assert.Contains("aspire.exe", aspire.Files);
+        Assert.StartsWith("https://github.com/microsoft/aspire/releases/download/v", aspire.Url);
+        Assert.Contains("aspire-cli-win-x64-" + aspire.Version + ".zip", aspire.Url);
+        Assert.Matches("^[0-9a-f]{64}$", aspire.Sha256);
+        Assert.True(aspire.Size > 0);
+    }
+
+    [Fact]
     public void Parse_ReadsATool()
     {
         DependencyPin pin = Assert.Single(DependencyManifest.Parse(Manifest()));

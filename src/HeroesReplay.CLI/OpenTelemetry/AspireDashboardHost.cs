@@ -4,9 +4,12 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using HeroesReplay.Core.Dependencies;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Telemetry;
 
@@ -113,7 +116,7 @@ public static class AspireDashboardHost
     public static bool EnsureRunning(
         bool openBrowser = false,
         TelemetryDashboardSettings settings = null
-    ) => EnsureRunningResult(openBrowser, settings).Listening;
+    ) => EnsureRunningResult(openBrowser, settings, installWhenMissing: openBrowser).Listening;
 
     /// <summary>
     /// The supervisor's relaunch (#538): stops a recorded dashboard that runs but no longer
@@ -145,13 +148,23 @@ public static class AspireDashboardHost
             Log($"Could not stop the old Aspire dashboard before the relaunch: {e.Message}");
         }
 
-        DashboardEnsureResult result = EnsureRunningResult(false, settings);
+        DashboardEnsureResult result = EnsureRunningResult(
+            false,
+            settings,
+            installWhenMissing: true
+        );
         return result.Listening ? null : result.Detail;
     }
 
+    /// <summary>
+    /// <paramref name="installWhenMissing"/>: <c>otel up</c> and the supervisor's relaunch install
+    /// the pinned Aspire CLI when none is found. Spectate and <c>services start</c> never wait on
+    /// that download; the watchdog's next relaunch does it.
+    /// </summary>
     private static DashboardEnsureResult EnsureRunningResult(
         bool openBrowser,
-        TelemetryDashboardSettings settings
+        TelemetryDashboardSettings settings,
+        bool installWhenMissing
     )
     {
         try
@@ -193,6 +206,7 @@ public static class AspireDashboardHost
 
             try
             {
+                DependencySettings dependencies = LoadDependencySettings();
                 return Ensure(
                     () => IsPortListening(OtlpGrpcPort),
                     Launch,
@@ -206,7 +220,12 @@ public static class AspireDashboardHost
                     StartupBudget,
                     openBrowser,
                     opener,
-                    settings
+                    settings,
+                    [PinnedExecutable(dependencies)],
+                    UserExecutables(
+                        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                    ),
+                    installWhenMissing ? () => InstallPinned(dependencies, Log) : null
                 );
             }
             finally
@@ -260,7 +279,10 @@ public static class AspireDashboardHost
         TimeSpan startupBudget,
         bool openWhenAlreadyListening = false,
         Action<string> openBrowser = null,
-        TelemetryDashboardSettings settings = null
+        TelemetryDashboardSettings settings = null,
+        IReadOnlyList<string> pinnedExecutables = null,
+        IReadOnlyList<string> userExecutables = null,
+        Func<string> installPinned = null
     )
     {
         ArgumentNullException.ThrowIfNull(otlpListening);
@@ -286,13 +308,42 @@ public static class AspireDashboardHost
             manifestDeclaresAspire,
             aspireOnPath,
             pathFallbackDirectory,
-            settings
+            settings,
+            pinnedExecutables,
+            userExecutables
         );
+        if (invocation == null && installPinned != null)
+        {
+            log("The Aspire CLI was not found. Installing the pinned Aspire CLI (deps install).");
+            string installed = null;
+            try
+            {
+                installed = installPinned();
+            }
+            catch (Exception e)
+            {
+                log($"The pinned Aspire CLI was not installed: {e.Message}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(installed))
+            {
+                invocation = Resolve(
+                    searchStarts,
+                    manifestDeclaresAspire,
+                    aspireOnPath,
+                    pathFallbackDirectory,
+                    settings,
+                    [installed],
+                    userExecutables
+                );
+            }
+        }
+
         if (invocation == null)
         {
             string missing =
                 "Aspire dashboard was not started: the Aspire CLI was not found. "
-                + "Run `dotnet tool restore` so the local Aspire.Cli tool is available, or install `aspire` on PATH. "
+                + "Run `heroesreplay deps install` to install the pinned Aspire CLI. "
                 + "Continuing without the dashboard.";
             log(missing);
             return new DashboardEnsureResult(false, false, missing);
@@ -357,17 +408,34 @@ public static class AspireDashboardHost
         return new DashboardEnsureResult(false, true, pending);
     }
 
+    /// <summary>
+    /// Where the Aspire CLI comes from, first found wins: the pinned <c>deps install</c> copy
+    /// (<paramref name="pinnedExecutables"/>, independent of the Windows account), a source tree's
+    /// dotnet tool manifest, <c>aspire</c> on PATH, then the account's own installs
+    /// (<paramref name="userExecutables"/>), which a supervisor started before PATH changed misses.
+    /// </summary>
     public static AspireCliInvocation Resolve(
         IEnumerable<string> searchStarts,
         Func<string, bool> manifestDeclaresAspire,
         bool aspireOnPath,
         string pathFallbackDirectory,
-        TelemetryDashboardSettings settings = null
+        TelemetryDashboardSettings settings = null,
+        IReadOnlyList<string> pinnedExecutables = null,
+        IReadOnlyList<string> userExecutables = null
     )
     {
         settings ??= new TelemetryDashboardSettings();
         string run = RunArgumentsFor(settings);
         IReadOnlyDictionary<string, string> environment = settings.ProcessEnvironment();
+        string working = string.IsNullOrWhiteSpace(pathFallbackDirectory)
+            ? Directory.GetCurrentDirectory()
+            : pathFallbackDirectory;
+        string pinned = FirstExisting(pinnedExecutables);
+        if (pinned != null)
+        {
+            return new AspireCliInvocation(pinned, run, working) { Environment = environment };
+        }
+
         if (searchStarts != null && manifestDeclaresAspire != null)
         {
             foreach (string start in searchStarts)
@@ -383,16 +451,96 @@ public static class AspireDashboardHost
             }
         }
 
-        if (!aspireOnPath)
+        if (aspireOnPath)
         {
+            return new AspireCliInvocation("aspire", run, working) { Environment = environment };
+        }
+
+        string user = FirstExisting(userExecutables);
+        return user == null
+            ? null
+            : new AspireCliInvocation(user, run, working) { Environment = environment };
+    }
+
+    /// <summary><c>Dependencies:Directory\aspire\aspire.exe</c>, where <c>deps install</c> puts it.</summary>
+    public static string PinnedExecutable(DependencySettings dependencies) =>
+        Path.Combine(
+            DependencySettings.ToolDirectory(dependencies, DependencyManifest.AspireName),
+            "aspire.exe"
+        );
+
+    /// <summary>
+    /// The account's own Aspire CLI installs: the global dotnet tool and the Aspire install script.
+    /// </summary>
+    public static IReadOnlyList<string> UserExecutables(string userProfile)
+    {
+        if (string.IsNullOrWhiteSpace(userProfile))
+        {
+            return Array.Empty<string>();
+        }
+
+        return
+        [
+            Path.Combine(userProfile, ".dotnet", "tools", "aspire.exe"),
+            Path.Combine(userProfile, ".dotnet", "tools", "aspire.cmd"),
+            Path.Combine(userProfile, ".aspire", "bin", "aspire.exe"),
+        ];
+    }
+
+    /// <summary>
+    /// Installs the pinned Aspire CLI the way <c>deps install</c> does (size and SHA-256 checked,
+    /// staged, one install per tools folder), bounded by <c>Dependencies:DownloadTimeout</c>.
+    /// Returns its <c>aspire.exe</c>, or null when it is not there afterwards.
+    /// </summary>
+    public static string InstallPinned(DependencySettings dependencies, Action<string> log)
+    {
+        string root = DependencySettings.Root(dependencies);
+        TimeSpan timeout =
+            dependencies?.DownloadTimeout > TimeSpan.Zero
+                ? dependencies.DownloadTimeout
+                : TimeSpan.FromMinutes(5);
+        using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("HeroesReplay", "1"));
+        using var limit = new CancellationTokenSource(timeout);
+        DependencyInstallResult result;
+        try
+        {
+            result = new DependencyInstaller(http, log)
+                .InstallAsync(DependencyManifest.Aspire, root, limit.Token)
+                .GetAwaiter()
+                .GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            log(
+                $"The pinned Aspire CLI was not installed: no finish within Dependencies:DownloadTimeout ({timeout})."
+            );
             return null;
         }
 
-        string working = string.IsNullOrWhiteSpace(pathFallbackDirectory)
-            ? Directory.GetCurrentDirectory()
-            : pathFallbackDirectory;
-        return new AspireCliInvocation("aspire", run, working) { Environment = environment };
+        log(result.Message);
+        string exe = PinnedExecutable(dependencies);
+        return result.Ok && File.Exists(exe) ? exe : null;
     }
+
+    private static DependencySettings LoadDependencySettings()
+    {
+        try
+        {
+            return ServiceCollectionExtensions.LoadToolSettings().Dependencies
+                ?? new DependencySettings();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(
+                $"Could not read Dependencies. Using its defaults. {e.Message}"
+            );
+            return new DependencySettings();
+        }
+    }
+
+    private static string FirstExisting(IReadOnlyList<string> paths) =>
+        paths?.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
 
     public static string FindToolDirectory(string start, Func<string, bool> manifestDeclaresAspire)
     {
@@ -630,15 +778,19 @@ public static class AspireDashboardHost
             Console.WriteLine("Recorded pid: none.");
         }
 
+        DependencySettings dependencies = LoadDependencySettings();
         AspireCliInvocation invocation = Resolve(
             SearchStarts(),
             ManifestDeclaresAspire,
             IsCommandOnPath("aspire", Environment.GetEnvironmentVariable("PATH")),
-            Directory.GetCurrentDirectory()
+            Directory.GetCurrentDirectory(),
+            null,
+            [PinnedExecutable(dependencies)],
+            UserExecutables(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
         );
         Console.WriteLine(
             invocation == null
-                ? "Aspire CLI: not found. Run `dotnet tool restore`."
+                ? $"Aspire CLI: not found. Run `heroesreplay deps install` (it installs {PinnedExecutable(dependencies)})."
                 : $"Aspire CLI: {invocation.FileName} {invocation.Arguments.Split(' ')[0]} ({invocation.WorkingDirectory})"
         );
         return otlp ? 0 : 1;
