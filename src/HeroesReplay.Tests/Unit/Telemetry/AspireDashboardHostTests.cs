@@ -208,7 +208,7 @@ public class AspireDashboardHostTests
         Assert.False(result.Listening);
         Assert.False(result.Launched);
         Assert.Contains(lines, line => line.Contains("was not started"));
-        Assert.Contains(lines, line => line.Contains("dotnet tool restore"));
+        Assert.Contains(lines, line => line.Contains("heroesreplay deps install"));
         Assert.Contains(lines, line => line.Contains("Continuing without the dashboard"));
     }
 
@@ -743,6 +743,151 @@ public class AspireDashboardHostTests
         Assert.False(result.Listening);
         Assert.True(result.Launched);
         Assert.Empty(opened);
+    }
+
+    [Fact]
+    public void Resolve_PrefersThePinnedInstallOverTheManifestAndPath()
+    {
+        string root = NewManifestRoot();
+        try
+        {
+            string pinned = Touch(root, "tools", "aspire", "aspire.exe");
+
+            AspireCliInvocation invocation = AspireDashboardHost.Resolve(
+                new[] { Path.Combine(root, "src", "bin") },
+                AspireDashboardHost.ManifestDeclaresAspire,
+                aspireOnPath: true,
+                root,
+                pinnedExecutables: [pinned]
+            );
+
+            Assert.Equal(pinned, invocation.FileName);
+            Assert.StartsWith("dashboard run", invocation.Arguments, StringComparison.Ordinal);
+            Assert.Equal(root, invocation.WorkingDirectory);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Resolve_FallsBackToTheAccountsOwnInstallWhenPathMissesIt()
+    {
+        // The stream PC's supervisor runs as a new account with no aspire on PATH (2026-12-18).
+        string root = NewManifestRoot();
+        try
+        {
+            string user = Touch(root, "profile", ".aspire", "bin", "aspire.exe");
+            IReadOnlyList<string> candidates = AspireDashboardHost.UserExecutables(
+                Path.Combine(root, "profile")
+            );
+
+            AspireCliInvocation invocation = AspireDashboardHost.Resolve(
+                Array.Empty<string>(),
+                path => false,
+                aspireOnPath: false,
+                root,
+                pinnedExecutables: [Path.Combine(root, "tools", "aspire", "aspire.exe")],
+                userExecutables: candidates
+            );
+
+            Assert.Contains(user, candidates);
+            Assert.Equal(user, invocation.FileName);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Ensure_MissingCli_InstallsThePinnedCliAndStartsIt()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"aspire-pinned-{Guid.NewGuid():N}");
+        try
+        {
+            string pinned = Path.Combine(root, "aspire", "aspire.exe");
+            int installs = 0;
+            AspireCliInvocation seen = null;
+            DashboardEnsureResult result = AspireDashboardHost.Ensure(
+                () => seen != null,
+                invocation =>
+                {
+                    seen = invocation;
+                    return new AspireProcessStart(42, null, null);
+                },
+                pid => true,
+                Array.Empty<string>(),
+                path => false,
+                aspireOnPath: false,
+                pathFallbackDirectory: root,
+                log: _ => { },
+                wait: _ => { },
+                startupBudget: TimeSpan.FromSeconds(1),
+                pinnedExecutables: [pinned],
+                installPinned: () =>
+                {
+                    installs++;
+                    Directory.CreateDirectory(Path.GetDirectoryName(pinned));
+                    File.WriteAllText(pinned, "exe");
+                    return pinned;
+                }
+            );
+
+            Assert.Equal(1, installs);
+            Assert.True(result.Listening);
+            Assert.Equal(pinned, seen.FileName);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Ensure_FailedInstall_ContinuesWithoutTheDashboard()
+    {
+        var lines = new List<string>();
+        DashboardEnsureResult result = AspireDashboardHost.Ensure(
+            () => false,
+            invocation => throw new InvalidOperationException("should not start"),
+            pid => true,
+            Array.Empty<string>(),
+            path => false,
+            aspireOnPath: false,
+            pathFallbackDirectory: null,
+            lines.Add,
+            wait: _ => { },
+            startupBudget: TimeSpan.Zero,
+            installPinned: () => throw new IOException("disk full")
+        );
+
+        Assert.False(result.Listening);
+        Assert.Contains(lines, line => line.Contains("disk full"));
+        Assert.Contains("heroesreplay deps install", result.Detail);
+    }
+
+    [Fact]
+    public void PinnedExecutable_IsTheAspireFolderUnderTheDependencyDirectory()
+    {
+        Assert.Equal(
+            @"E:\tools\aspire\aspire.exe",
+            AspireDashboardHost.PinnedExecutable(
+                new HeroesReplay.Core.Dependencies.DependencySettings { Directory = @"E:\tools" }
+            )
+        );
+    }
+
+    private static string Touch(string root, params string[] parts)
+    {
+        string path = Path.Combine([root, .. parts]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, "exe");
+        return path;
     }
 
     private static string NewManifestRoot()

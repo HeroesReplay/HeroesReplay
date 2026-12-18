@@ -9,6 +9,15 @@
       "size": 114768076,
       "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
       "files": ["ffmpeg.exe", "ffprobe.exe"]
+    },
+    {
+      "name": "aspire",
+      "version": "13.5.4",
+      "source": "microsoft/aspire release v13.5.4, standalone Aspire CLI for win-x64 (runs the telemetry dashboard)",
+      "url": "https://github.com/microsoft/aspire/releases/download/v13.5.4/aspire-cli-win-x64-13.5.4.zip",
+      "size": 128695829,
+      "sha256": "0eed355b8d04297c75ccc458b4e136f5522587459d2d361b26636381eac3e665",
+      "files": ["aspire.exe", "libsodium.dll"]
     }
   ]
 }

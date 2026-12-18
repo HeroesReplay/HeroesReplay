@@ -304,7 +304,7 @@ Add an inbound Windows Firewall rule for each installed Heroes client exe. Eleva
 
 Start the Aspire dashboard with the Aspire CLI (UI :18888, OTLP gRPC :4317).
 
-- **Before:** The local Aspire CLI tool (`dotnet tool restore`).
+- **Before:** The Aspire CLI: the pinned copy `deps install` puts in `Dependencies:Directory\aspire` (installed here when missing), a source tree's dotnet tool, or `aspire` on PATH.
 - **Changes:** Starts the Aspire dashboard (UI :18888, OTLP :4317), records its pid, and opens the UI in the default browser. It is the only command that opens it: services and spectate start the dashboard headless.
 - **Exit:** 0 when the dashboard listens, 1 otherwise.
 
