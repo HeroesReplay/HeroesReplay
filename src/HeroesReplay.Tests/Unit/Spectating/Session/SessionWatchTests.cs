@@ -21,6 +21,80 @@ public class SessionWatchTests
         Assert.True(SessionWatch.IsHung(windowHung: true, clockAdvanced: false));
     }
 
+    /// <summary>#651: a hitch keeps game-scene; a window hung for a few seconds parks the waiting scene.</summary>
+    [Theory]
+    [InlineData(1, HungScene.None)]
+    [InlineData(SessionWatch.HungParkChecks - 1, HungScene.None)]
+    [InlineData(SessionWatch.HungParkChecks, HungScene.Waiting)]
+    [InlineData(SessionWatch.HungLimitChecks, HungScene.Waiting)]
+    public void SceneAfterCheck_ParksTheWaitingSceneOnceTheWindowStaysHung(
+        int hungChecks,
+        HungScene expected
+    )
+    {
+        Assert.Equal(
+            expected,
+            SessionWatch.SceneAfterCheck(
+                hung: true,
+                hungChecks,
+                parked: false,
+                matchClockSeen: true
+            )
+        );
+    }
+
+    [Fact]
+    public void SceneAfterCheck_ParksOnlyOnce()
+    {
+        Assert.Equal(
+            HungScene.None,
+            SessionWatch.SceneAfterCheck(
+                hung: true,
+                SessionWatch.HungParkChecks + 1,
+                parked: true,
+                matchClockSeen: true
+            )
+        );
+    }
+
+    [Fact]
+    public void SceneAfterCheck_PutsGameSceneBackWhenAParkedWindowAnswers()
+    {
+        Assert.Equal(
+            HungScene.Game,
+            SessionWatch.SceneAfterCheck(
+                hung: false,
+                hungChecks: 0,
+                parked: true,
+                matchClockSeen: true
+            )
+        );
+        Assert.Equal(
+            HungScene.None,
+            SessionWatch.SceneAfterCheck(
+                hung: false,
+                hungChecks: 0,
+                parked: false,
+                matchClockSeen: true
+            )
+        );
+    }
+
+    /// <summary>#411: before the match clock, a Blind Rating loading screen must not go on air.</summary>
+    [Fact]
+    public void SceneAfterCheck_LeavesGameSceneToTheFirstClockReadBeforeTheMatchClock()
+    {
+        Assert.Equal(
+            HungScene.None,
+            SessionWatch.SceneAfterCheck(
+                hung: false,
+                hungChecks: 0,
+                parked: true,
+                matchClockSeen: false
+            )
+        );
+    }
+
     [Fact]
     public void IsHung_IgnoresAResponsiveWindow()
     {
