@@ -2,8 +2,6 @@ using System;
 using System.CommandLine;
 using System.Globalization;
 using System.IO;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using HeroesReplay.Core.Obs;
@@ -583,15 +581,16 @@ public class UpdateCommand : Command
         bool source = ReleaseInstall.LooksLikeSourceBuild(install);
         try
         {
-            using var http = new HttpClient();
-            http.DefaultRequestHeaders.UserAgent.Add(
-                new ProductInfoHeaderValue("HeroesReplay", "1")
-            );
-            http.DefaultRequestHeaders.Accept.Add(
-                new MediaTypeWithQualityHeaderValue("application/vnd.github+json")
-            );
-            string json = await http.GetStringAsync(ReleaseCheck.LatestUrl(), cancellationToken)
+            using var lookup = new GitHubReleaseLookup();
+            ReleaseLookupResult answer = await lookup
+                .LatestAsync(ReleaseCheck.LatestUrl(), cancellationToken)
                 .ConfigureAwait(false);
+            if (answer.RateLimitedUntil is DateTimeOffset reset)
+            {
+                return ReleaseCheck.Failed(local, source, ReleaseCheck.RateLimitedMessage(reset));
+            }
+
+            string json = answer.Json;
             return ReleaseCheck.Evaluate(local, source, json);
         }
         catch (Exception e)
