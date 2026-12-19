@@ -60,6 +60,9 @@ public class Spectator : ISpectator
 
     private int hungChecks;
 
+    /// <summary>The waiting scene went on air because the game window hung (#651).</summary>
+    private bool parkedForHang;
+
     private int missingProcessChecks;
 
     private DateTimeOffset sessionStarted;
@@ -175,6 +178,7 @@ public class Spectator : ISpectator
         nextEndScreenProbe = default;
         endScreenSeen = false;
         hungChecks = 0;
+        parkedForHang = false;
         missingProcessChecks = 0;
         PublishStatus();
 
@@ -370,7 +374,8 @@ public class Spectator : ISpectator
                     missingProcessChecks = 0;
                     hungChecks++;
                     logger.LogWarning("Game window hung ({Count}).", hungChecks);
-                    if (hungChecks >= 45)
+                    ApplyHungScene(hung: true);
+                    if (hungChecks >= SessionWatch.HungLimitChecks)
                     {
                         logger.LogError("Game not responding; ending session.");
                         EndSession(MatchOutcome.ClientHung);
@@ -380,6 +385,7 @@ public class Spectator : ISpectator
                 {
                     missingProcessChecks = 0;
                     hungChecks = 0;
+                    ApplyHungScene(hung: false);
                     EndIfMatchStalled();
                 }
 
@@ -418,6 +424,51 @@ public class Spectator : ISpectator
         catch (Exception e)
         {
             logger.LogWarning(e, "Could not open the replay from the home screen.");
+        }
+    }
+
+    /// <summary>
+    /// A window hung for a few seconds puts the waiting scene on air instead of a frozen frame, and
+    /// game-scene comes back if it answers again (#651). The session end keeps the waiting scene.
+    /// </summary>
+    private void ApplyHungScene(bool hung)
+    {
+        HungScene scene = SessionWatch.SceneAfterCheck(
+            hung,
+            hungChecks,
+            parkedForHang,
+            matchClockSeen
+        );
+        if (!hung)
+        {
+            parkedForHang = false;
+        }
+
+        if (scene == HungScene.None || !settings.OBS.Enabled)
+        {
+            return;
+        }
+
+        try
+        {
+            if (scene == HungScene.Waiting)
+            {
+                parkedForHang = true;
+                logger.LogWarning(
+                    "Game window hung for {Count} checks. OBS shows the waiting scene until it answers again.",
+                    hungChecks
+                );
+                obsController.SwapToWaitingScene();
+            }
+            else
+            {
+                logger.LogInformation("Game window answers again. OBS game-scene.");
+                obsController.SwapToGameScene();
+            }
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Could not switch the OBS scene for the hung game window.");
         }
     }
 
