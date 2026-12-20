@@ -43,6 +43,38 @@ public class OBSSettings
     /// </summary>
     public TimeSpan StreamStuckAfter { get; set; } = ObsStreamRecovery.DefaultStuckAfter;
 
+    /// <summary>
+    /// Twitch ends a broadcast at 48 hours and keeps the RTMP socket open, so OBS goes on
+    /// reporting a stream nobody sees (#654). A live output that has run this long is stopped and
+    /// started again between replays, while the spectator's scene is not the game scene. Zero
+    /// turns it off. Default 46 hours.
+    /// </summary>
+    public TimeSpan StreamRotateAfter { get; set; } = ObsStreamRotation.DefaultRotateAfter;
+
+    /// <summary>
+    /// A live output that has run this long is stopped and started again whatever scene is on
+    /// air, before Twitch's 48-hour cap ends the broadcast (#654). Zero turns it off. Default
+    /// 47 hours 30 minutes.
+    /// </summary>
+    public TimeSpan StreamRotateBy { get; set; } = ObsStreamRotation.DefaultRotateBy;
+
+    /// <summary>
+    /// While OBS reports the stream live, ask Twitch Helix whether <c>Twitch:Channel</c> is live,
+    /// and restart the stream when Twitch has said offline for <see cref="TwitchOfflineAfter"/>
+    /// (#654, <c>obs.stream_not_on_twitch</c>). On in prod only: the dev box streams to a
+    /// developer account while its Twitch settings name the live channel. Default false.
+    /// </summary>
+    public bool TwitchLiveCheck { get; set; }
+
+    /// <summary>How often the Twitch live check asks Helix. Default 2 minutes.</summary>
+    public TimeSpan TwitchLiveCheckInterval { get; set; } = TwitchLiveWatch.DefaultInterval;
+
+    /// <summary>
+    /// How long Twitch must say offline, while OBS says live, before the stream is restarted.
+    /// Default 5 minutes.
+    /// </summary>
+    public TimeSpan TwitchOfflineAfter { get; set; } = TwitchLiveWatch.DefaultOfflineAfter;
+
     public static readonly TimeSpan DefaultStreamStartTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>

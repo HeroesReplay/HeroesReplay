@@ -44,6 +44,7 @@ internal sealed class ObsCoordinator
     private readonly ObsStreamRecovery recovery;
     private readonly IObsIngestProbe ingest;
     private readonly IObsWindows windows;
+    private readonly TwitchLiveWatch twitchWatch;
 
     // The watchdog reconciles the stream while the spectator switches scenes on its own thread.
     private readonly object stateGate = new();
@@ -91,7 +92,8 @@ internal sealed class ObsCoordinator
         IObsMicrophoneSession microphones = null,
         Action stateChanged = null,
         IObsIngestProbe ingest = null,
-        IObsWindows windows = null
+        IObsWindows windows = null,
+        ITwitchStreamProbe twitch = null
     )
     {
         this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -120,6 +122,15 @@ internal sealed class ObsCoordinator
         recovery = new ObsStreamRecovery(
             settings.OBS?.StreamStuckAfter ?? ObsStreamRecovery.DefaultStuckAfter
         );
+        // No probe means Twitch is never asked (#654).
+        twitchWatch =
+            twitch == null
+                ? null
+                : new TwitchLiveWatch(
+                    twitch,
+                    settings.OBS?.TwitchLiveCheckInterval ?? TwitchLiveWatch.DefaultInterval,
+                    settings.OBS?.TwitchOfflineAfter ?? TwitchLiveWatch.DefaultOfflineAfter
+                );
     }
 
     public ObsRuntimeSnapshot State => state;
@@ -674,6 +685,132 @@ internal sealed class ObsCoordinator
         }
 
         return Remember(result, ReadScene());
+    }
+
+    /// <summary>
+    /// Checks a stream OBS reports live for what OBS cannot see (#654). Twitch ends a broadcast at
+    /// 48 hours and keeps the RTMP socket open, so the output stays active with its bytes moving.
+    /// The output is stopped and started again (the same guarded start, never the waiting scene
+    /// mid-match) when it is due its rotation (<c>OBS:StreamRotateAfter</c> between replays,
+    /// <c>OBS:StreamRotateBy</c> at any time), or when Twitch has said the channel is offline for
+    /// <c>OBS:TwitchOfflineAfter</c> (<c>OBS:TwitchLiveCheck</c>). A restart that does not end live
+    /// waits the usual backoff. The watchdog calls it on each tick the stream reads live. True
+    /// when it restarted the stream. Never throws.
+    /// </summary>
+    public bool ReconcileLiveStream()
+    {
+        if (!StreamIsDesired() || !socket.IsIdentified || !Armed())
+        {
+            return false;
+        }
+
+        try
+        {
+            ObsStreamHealth read = ReadStreamHealth();
+            DateTimeOffset at = now();
+            if (!read.IsLive || (recovery.NextAttemptAt is DateTimeOffset next && at < next))
+            {
+                return false;
+            }
+
+            string cause;
+            string why;
+            if (ObsStreamRotation.Due(read, settings.OBS, GameSceneWanted()))
+            {
+                cause = ObsStreamRotation.Code;
+                why =
+                    "The stream output has run "
+                    + read.OutputDuration
+                    + "; Twitch ends a broadcast at 48 hours.";
+            }
+            else if (twitchWatch?.Observe(read, at) == true)
+            {
+                cause = TwitchLiveWatch.Code;
+                why =
+                    "OBS reports the stream live, but Twitch has shown "
+                    + settings.Twitch?.Channel
+                    + " offline since "
+                    + Clock(twitchWatch.OfflineSince)
+                    + " ("
+                    + twitchWatch.OfflineAfter
+                    + ", OBS:TwitchOfflineAfter). Output running "
+                    + read.OutputDuration
+                    + ".";
+            }
+            else
+            {
+                return false;
+            }
+
+            RestartLive(cause, why);
+            return true;
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "OBS live stream check failed.");
+            return false;
+        }
+    }
+
+    private bool GameSceneWanted()
+    {
+        string game = settings.OBS?.GameSceneName;
+        return !string.IsNullOrWhiteSpace(game)
+            && string.Equals(DesiredScene(), game, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// StopStream on a live output, confirm it inactive, then the guarded start (#654). One
+    /// warning before, one line after; a restart that does not end live waits the backoff.
+    /// </summary>
+    private void RestartLive(string cause, string why)
+    {
+        logger.LogWarning(
+            "{Why} Stopping the stream and starting it again ({CauseCode}).",
+            why,
+            cause
+        );
+        ObsStreamResult stopped = recording.StopStreaming(EnsureIdentified);
+        ObsStreamResult result;
+        if (stopped is { Succeeded: true, Active: false })
+        {
+            ReadStreamHealth();
+            result = StartInactive(out _);
+        }
+        else
+        {
+            result = ObsStreamResult.Failed(
+                stopped?.Failure is ObsOutputFailure failure && failure != ObsOutputFailure.None
+                    ? failure
+                    : ObsOutputFailure.NotConfirmed,
+                "StopStream was not confirmed. " + stopped?.Detail,
+                cause
+            );
+        }
+
+        // A new output, or none: Twitch is asked about it from scratch.
+        twitchWatch?.Reset();
+        if (Live(result))
+        {
+            logger.LogInformation(
+                "OBS stream restarted ({CauseCode}); the new output is live.",
+                cause
+            );
+        }
+        else
+        {
+            TimeSpan delay = recovery.Failed(now());
+            logger.LogWarning(
+                "OBS stream restart ({CauseCode}) did not end live ({Failure}): {Detail} Next attempt in {Delay}.",
+                cause,
+                result?.Failure,
+                result?.Detail,
+                delay
+            );
+        }
+
+        Remember(result, ReadScene());
+        Publish();
     }
 
     /// <summary>A start that OBS confirmed, and whose output then reads live, not reconnecting.</summary>

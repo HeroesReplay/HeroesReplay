@@ -373,6 +373,11 @@ public sealed class ConnectivityWatchdog : IConnectivityWatchdog
                 {
                     obsController.StartStreaming();
                 }
+                else
+                {
+                    // Live to OBS is not always live on Twitch (#654).
+                    obsController.ReconcileLiveStream();
+                }
             }
             catch (Exception e)
             {
