@@ -80,6 +80,12 @@ public sealed record ObsStreamHealth
     /// <summary>The cause code for an output whose bytes stayed frozen past <c>OBS:StreamStuckAfter</c>.</summary>
     public const string StalledCode = "obs.stream_stalled";
 
+    /// <summary>The cause code for a planned restart before Twitch's 48-hour cap (#654).</summary>
+    public const string RotateCode = "obs.stream_rotate";
+
+    /// <summary>The cause code for a restart because Twitch shows the channel offline (#654).</summary>
+    public const string NotOnTwitchCode = "obs.stream_not_on_twitch";
+
     public ObsStreamState State { get; init; }
 
     /// <summary>When OBS was read.</summary>

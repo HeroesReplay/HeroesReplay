@@ -14,7 +14,7 @@ namespace HeroesReplay.Core.Obs;
 internal static class ObsStreamRotation
 {
     /// <summary>The cause code of a planned restart before Twitch's 48-hour cap.</summary>
-    public const string Code = "obs.stream_rotate";
+    public const string Code = ObsStreamHealth.RotateCode;
 
     public static readonly TimeSpan DefaultRotateAfter = TimeSpan.FromHours(46);
     public static readonly TimeSpan DefaultRotateBy = TimeSpan.FromHours(47.5);

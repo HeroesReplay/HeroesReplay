@@ -20,7 +20,7 @@ public interface ITwitchStreamProbe
 internal sealed class TwitchLiveWatch
 {
     /// <summary>The cause code of a restart because Twitch shows the channel offline.</summary>
-    public const string Code = "obs.stream_not_on_twitch";
+    public const string Code = ObsStreamHealth.NotOnTwitchCode;
 
     public static readonly TimeSpan DefaultInterval = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan DefaultOfflineAfter = TimeSpan.FromMinutes(5);
