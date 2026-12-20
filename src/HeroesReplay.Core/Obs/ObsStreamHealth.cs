@@ -30,8 +30,16 @@ public enum ObsStreamState
     Stalled,
 }
 
-/// <summary>One GetStreamStatus answer: <c>outputActive</c>, <c>outputReconnecting</c>, <c>outputBytes</c>.</summary>
-public readonly record struct ObsStreamSample(bool Active, bool Reconnecting, long? Bytes)
+/// <summary>
+/// One GetStreamStatus answer: <c>outputActive</c>, <c>outputReconnecting</c>, <c>outputBytes</c>,
+/// and <c>outputDuration</c> in milliseconds (#654).
+/// </summary>
+public readonly record struct ObsStreamSample(
+    bool Active,
+    bool Reconnecting,
+    long? Bytes,
+    long? DurationMs = null
+)
 {
     /// <summary>Null when the answer does not say whether the output is active.</summary>
     public static ObsStreamSample? From(JObject getStreamStatus)
@@ -45,7 +53,8 @@ public readonly record struct ObsStreamSample(bool Active, bool Reconnecting, lo
         return new ObsStreamSample(
             active.Value,
             ObsResponse.Bool(getStreamStatus, "outputReconnecting") == true,
-            ObsResponse.Long(getStreamStatus, "outputBytes")
+            ObsResponse.Long(getStreamStatus, "outputBytes"),
+            ObsResponse.Long(getStreamStatus, "outputDuration")
         );
     }
 }
@@ -90,6 +99,12 @@ public sealed record ObsStreamHealth
     public DateTimeOffset? BytesSince { get; init; }
 
     public string Detail { get; init; }
+
+    /// <summary>
+    /// How long the active output has run (<c>outputDuration</c>); null when inactive or not
+    /// reported. Twitch ends a broadcast at 48 hours (#654).
+    /// </summary>
+    public TimeSpan? OutputDuration { get; init; }
 
     /// <summary>True only for <see cref="ObsStreamState.Live"/>: the one state viewers see.</summary>
     public bool IsLive => State == ObsStreamState.Live;
@@ -175,6 +190,8 @@ public sealed record ObsStreamHealth
             StuckSince = stuckSince,
             Bytes = sample.Bytes,
             BytesSince = bytesSince,
+            OutputDuration =
+                sample.DurationMs is long ms && ms >= 0 ? TimeSpan.FromMilliseconds(ms) : null,
             Detail = state switch
             {
                 ObsStreamState.Reconnecting => "OBS reported the stream reconnecting since "

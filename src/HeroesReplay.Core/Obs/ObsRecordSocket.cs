@@ -121,7 +121,12 @@ internal sealed class ObsWebsocketRecordSocket : IObsSession
     {
         OutputStatus status = obs.GetStreamStatus()
             ?? throw new InvalidOperationException("GetStreamStatus returned no status.");
-        return new ObsStreamSample(status.IsActive, status.IsReconnecting, status.BytesSent);
+        return new ObsStreamSample(
+            status.IsActive,
+            status.IsReconnecting,
+            status.BytesSent,
+            status.Duration
+        );
     }
 
     public void StartStream() => obs.StartStream();

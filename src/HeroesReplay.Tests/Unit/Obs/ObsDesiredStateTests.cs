@@ -1287,6 +1287,138 @@ public class ObsDesiredStateTests
             ProgramScene = "game-scene",
         };
 
+    private static FakeSession LiveSocket(TimeSpan running) =>
+        new()
+        {
+            IsIdentified = true,
+            IsConnected = true,
+            Streaming = true,
+            ActivateOnStart = true,
+            StreamDuration = running,
+        };
+
+    private static OBSSettings MatchSettings()
+    {
+        OBSSettings obs = Settings();
+        obs.GameSceneName = "game-scene";
+        return obs;
+    }
+
+    [Fact]
+    public void ReconcileLive_RunningPastRotateAfterBetweenReplays_RestartsTheStreamOnce()
+    {
+        // #654: Twitch ended the broadcast at 47h59m19s and OBS went on sending into it for 4.5 h.
+        var clock = new FakeClock();
+        FakeSession socket = LiveSocket(TimeSpan.FromHours(46));
+        Harness harness = Open(MatchSettings(), socket, now: clock.Now);
+        harness.Coordinator.SelectScene(WaitingScene);
+
+        bool restarted = harness.Coordinator.ReconcileLiveStream();
+        clock.Advance(TimeSpan.FromSeconds(15));
+        bool again = harness.Coordinator.ReconcileLiveStream();
+
+        Assert.True(restarted);
+        Assert.False(again);
+        Assert.Equal(1, socket.StopStreamCalls);
+        Assert.Equal(1, socket.StartStreamCalls);
+        Assert.True(harness.Coordinator.ReadStreamHealth().IsLive);
+    }
+
+    [Fact]
+    public void ReconcileLive_MidMatch_WaitsUntilRotateByThenKeepsTheGameScene()
+    {
+        var clock = new FakeClock();
+        FakeSession socket = LiveSocket(TimeSpan.FromHours(46));
+        Harness harness = Open(MatchSettings(), socket, now: clock.Now);
+        harness.Coordinator.SelectScene("game-scene");
+
+        bool early = harness.Coordinator.ReconcileLiveStream();
+        socket.StreamDuration = ObsStreamRotation.DefaultRotateBy;
+        bool due = harness.Coordinator.ReconcileLiveStream();
+
+        Assert.False(early);
+        Assert.True(due);
+        Assert.Equal(new[] { "scene:game-scene", "stop", "start" }, socket.Events);
+        Assert.Equal("game-scene", socket.ProgramScene);
+    }
+
+    [Fact]
+    public void ReconcileLive_UnderRotateAfter_LeavesTheStreamAlone()
+    {
+        FakeSession socket = LiveSocket(TimeSpan.FromHours(45));
+        Harness harness = Open(MatchSettings(), socket);
+        harness.Coordinator.SelectScene(WaitingScene);
+
+        Assert.False(harness.Coordinator.ReconcileLiveStream());
+        Assert.Equal(0, socket.StopStreamCalls);
+    }
+
+    [Fact]
+    public void ReconcileLive_TwitchOfflinePastTheThreshold_RestartsTheStream()
+    {
+        var clock = new FakeClock();
+        FakeSession socket = LiveSocket(TimeSpan.FromHours(1));
+        var twitch = new FakeTwitch { Answer = false };
+        Harness harness = Open(MatchSettings(), socket, now: clock.Now, twitch: twitch);
+        harness.Coordinator.SelectScene("game-scene");
+
+        bool first = harness.Coordinator.ReconcileLiveStream();
+        clock.Advance(TimeSpan.FromSeconds(15));
+        bool cached = harness.Coordinator.ReconcileLiveStream();
+        clock.Advance(TwitchLiveWatch.DefaultOfflineAfter);
+        bool due = harness.Coordinator.ReconcileLiveStream();
+
+        Assert.False(first);
+        Assert.False(cached);
+        Assert.True(due);
+        Assert.Equal(2, twitch.Calls);
+        Assert.Equal(1, socket.StopStreamCalls);
+        Assert.Equal(1, socket.StartStreamCalls);
+        Assert.DoesNotContain("scene:" + WaitingScene, socket.Events);
+    }
+
+    [Fact]
+    public void ReconcileLive_TwitchUnreadableOrLive_NeverRestarts()
+    {
+        var clock = new FakeClock();
+        FakeSession socket = LiveSocket(TimeSpan.FromHours(1));
+        var twitch = new FakeTwitch { Answer = null };
+        Harness harness = Open(MatchSettings(), socket, now: clock.Now, twitch: twitch);
+
+        for (int tick = 0; tick < 10; tick++)
+        {
+            Assert.False(harness.Coordinator.ReconcileLiveStream());
+            clock.Advance(TimeSpan.FromMinutes(2));
+            twitch.Answer = tick % 2 == 0 ? null : true;
+        }
+
+        Assert.Equal(0, socket.StopStreamCalls);
+    }
+
+    [Fact]
+    public void ReconcileLive_NotArmed_AsksNothing()
+    {
+        FakeSession socket = LiveSocket(TimeSpan.FromHours(47.9));
+        var twitch = new FakeTwitch { Answer = false };
+        Harness harness = Open(MatchSettings(), socket, armed: () => false, twitch: twitch);
+
+        Assert.False(harness.Coordinator.ReconcileLiveStream());
+        Assert.Equal(0, twitch.Calls);
+        Assert.Equal(0, socket.StopStreamCalls);
+    }
+
+    private sealed class FakeTwitch : ITwitchStreamProbe
+    {
+        public bool? Answer { get; set; }
+        public int Calls { get; private set; }
+
+        public bool? IsLive()
+        {
+            Calls++;
+            return Answer;
+        }
+    }
+
     /// <summary>A clock that moves only when a test says so.</summary>
     private sealed class FakeClock
     {
@@ -2388,7 +2520,8 @@ public class ObsDesiredStateTests
         Func<DateTimeOffset> now = null,
         IObsIngestProbe ingest = null,
         IObsWindows windows = null,
-        ILogger logger = null
+        ILogger logger = null,
+        ITwitchStreamProbe twitch = null
     )
     {
         socket ??= new FakeSession();
@@ -2416,7 +2549,8 @@ public class ObsDesiredStateTests
             microphones: microphones,
             stateChanged: stateChanged,
             ingest: ingest,
-            windows: windows
+            windows: windows,
+            twitch: twitch
         );
         return new Harness
         {
@@ -2770,6 +2904,9 @@ public class ObsDesiredStateTests
 
         public bool FreezeBytes { get; set; }
 
+        /// <summary>outputDuration; a started stream starts it over at zero.</summary>
+        public TimeSpan? StreamDuration { get; set; }
+
         /// <summary>GetStreamStatus throws this, like a websocket request that timed out.</summary>
         public Exception StreamReadError { get; set; }
 
@@ -2785,7 +2922,12 @@ public class ObsDesiredStateTests
                 Bytes += 750_000;
             }
 
-            return new ObsStreamSample(Streaming, Streaming && Reconnecting, Bytes);
+            return new ObsStreamSample(
+                Streaming,
+                Streaming && Reconnecting,
+                Bytes,
+                Streaming ? (long?)StreamDuration?.TotalMilliseconds : null
+            );
         }
 
         /// <summary>Runs inside StartStream, as another thread would while OBS answers.</summary>
@@ -2814,6 +2956,7 @@ public class ObsDesiredStateTests
                 Reconnecting = ReconnectOnStart;
                 FreezeBytes = false;
                 Bytes = 0;
+                StreamDuration = TimeSpan.Zero;
             }
         }
 
