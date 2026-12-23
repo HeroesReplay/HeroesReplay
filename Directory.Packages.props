@@ -41,8 +41,8 @@
         <PackageVersion Include="OpenTelemetry" Version="1.22.0" />
         <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
         <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
-        <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-        <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+        <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+        <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
 
         <PackageVersion Include="Google.Apis.YouTube.v3" Version="1.79.0.4355" />
         <PackageVersion Include="Heroes.Element" Version="1.1.0" />
