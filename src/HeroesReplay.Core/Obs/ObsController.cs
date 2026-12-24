@@ -14,6 +14,7 @@ using HeroesReplay.Core.Replays.Context;
 using HeroesReplay.Core.Requests;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Status;
+using HeroesReplay.Core.Twitch;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using OBSWebsocketDotNet;
@@ -98,7 +99,11 @@ public class ObsController : IObsController
             // A scene switch and a session start reach status.json at once (#357).
             stateChanged: () => ObsStatus.Write(statusStore, ReadObsState),
             ingest: new TcpIngestProbe(),
-            windows: new Win32ObsWindows()
+            windows: new Win32ObsWindows(),
+            // Twitch is asked only where OBS:TwitchLiveCheck is on (prod, #654).
+            twitch: settings.OBS?.TwitchLiveCheck == true
+                ? new HelixStreamProbe(settings.Twitch, logger)
+                : null
         );
     }
 
@@ -389,6 +394,8 @@ public class ObsController : IObsController
     public ObsStreamHealth CheckStreamHealth() => coordinator.CheckStreamHealth();
 
     public void ReconcileScene() => coordinator.ReconcileScene();
+
+    public bool ReconcileLiveStream() => coordinator.ReconcileLiveStream();
 
     public void UpdateReplayInfoVisibility(TimeSpan matchTime)
     {

@@ -19,6 +19,11 @@ public sealed class ReleaseUpdateGate : IReleaseUpdateGate
 
     private readonly ILogger<ReleaseUpdateGate> logger;
     private readonly AppSettings settings;
+
+    // One lookup for the life of spectate, so its ETag and rate-limit reset carry from one
+    // replay to the next (#650).
+    private readonly GitHubReleaseLookup lookup = new();
+    private DateTimeOffset? loggedRateLimit;
     private string loggedSkip;
     private StagedRelease staged;
 
@@ -55,19 +60,33 @@ public sealed class ReleaseUpdateGate : IReleaseUpdateGate
 
         try
         {
+            ReleaseLookupResult answer;
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                timeout.CancelAfter(LookupTimeout);
+                answer = await lookup.LatestAsync(latestUrl, timeout.Token).ConfigureAwait(false);
+            }
+
+            if (answer.RateLimitedUntil is DateTimeOffset reset)
+            {
+                // One line per reset, no stack: the lookup sends nothing until then (#650).
+                if (loggedRateLimit != reset)
+                {
+                    loggedRateLimit = reset;
+                    logger.LogWarning(
+                        "Release lookup is rate limited by the GitHub API until {Reset:u}. No lookup is sent before then, and this version keeps running.",
+                        reset
+                    );
+                }
+
+                return false;
+            }
+
+            string json = answer.Json;
             using var http = new HttpClient();
             http.DefaultRequestHeaders.UserAgent.Add(
                 new ProductInfoHeaderValue("HeroesReplay", "1")
             );
-            http.DefaultRequestHeaders.Accept.Add(
-                new MediaTypeWithQualityHeaderValue("application/vnd.github+json")
-            );
-            string json;
-            using (var lookup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-            {
-                lookup.CancelAfter(LookupTimeout);
-                json = await http.GetStringAsync(latestUrl, lookup.Token).ConfigureAwait(false);
-            }
 
             ReleaseOffer? offer = Pick(
                 GitHubReleaseJson.Read(json, assetName, local, release.AllowDowngrade),

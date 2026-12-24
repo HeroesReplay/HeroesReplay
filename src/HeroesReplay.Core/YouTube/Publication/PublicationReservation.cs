@@ -69,7 +69,8 @@ public static class PublicationReservation
         PublicationSendFacts facts = null,
         string rank = null,
         IReadOnlyList<string> heroes = null,
-        DateTimeOffset? rescheduleIfBefore = null
+        DateTimeOffset? rescheduleIfBefore = null,
+        HeroesReplay.Core.Schedule.ScheduleSettings schedule = null
     )
     {
         if (string.IsNullOrWhiteSpace(path) || !IsWorkKey(workKey))
@@ -118,7 +119,8 @@ public static class PublicationReservation
                                     requested || held.Requested
                                         ? ReplayMediaPriority.Requested
                                         : ReplayMediaPriority.Ordinary,
-                            }
+                            },
+                        schedule
                     );
                 }
 
@@ -171,7 +173,8 @@ public static class PublicationReservation
                 rank,
                 hero,
                 heroes,
-                PublicationSchedule.Seen(lastMap, lastMapUtc, lastHero, lastHeroUtc)
+                PublicationSchedule.Seen(lastMap, lastMapUtc, lastHero, lastHeroUtc),
+                schedule
             );
             if (!decision.Allow)
             {
@@ -240,7 +243,8 @@ public static class PublicationReservation
         DateTimeOffset now,
         PublicationHistory history,
         ReplayMediaPolicySettings settings,
-        PublicationSendFacts facts
+        PublicationSendFacts facts,
+        HeroesReplay.Core.Schedule.ScheduleSettings schedule = null
     )
     {
         List<PublicationSample> slots = PublicationSchedule.History(
@@ -293,7 +297,8 @@ public static class PublicationReservation
                 history.LastMapUtc,
                 history.LastHero,
                 history.LastHeroUtc
-            )
+            ),
+            schedule
         );
         if (!decision.Allow)
         {

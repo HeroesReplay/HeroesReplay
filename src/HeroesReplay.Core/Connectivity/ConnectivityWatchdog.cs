@@ -373,6 +373,11 @@ public sealed class ConnectivityWatchdog : IConnectivityWatchdog
                 {
                     obsController.StartStreaming();
                 }
+                else
+                {
+                    // Live to OBS is not always live on Twitch (#654).
+                    obsController.ReconcileLiveStream();
+                }
             }
             catch (Exception e)
             {
@@ -449,7 +454,12 @@ public sealed class ConnectivityWatchdog : IConnectivityWatchdog
         return true;
     }
 
-    private bool IngestAllowed() => SessionMedia.ShouldStream(settings.OBS);
+    private bool IngestAllowed() =>
+        SessionMedia.ShouldStream(settings.OBS)
+        && HeroesReplay.Core.Schedule.BroadcastSchedule.StreamOpen(
+            settings.Schedule,
+            DateTimeOffset.UtcNow
+        );
 
     private void LogStream(ObsStreamResult result, string action)
     {

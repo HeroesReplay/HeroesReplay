@@ -45,5 +45,12 @@ public interface IObsController
     /// nothing while the spectator is switching scenes or OBS is not identified.
     /// </summary>
     void ReconcileScene() { }
+
+    /// <summary>
+    /// For a stream that reads live: restarts it before Twitch's 48-hour cap, or when Twitch
+    /// shows the channel offline while OBS says live (#654). The watchdog calls it on each tick
+    /// the stream reads live. True when it restarted the stream.
+    /// </summary>
+    bool ReconcileLiveStream() => false;
     ObsRuntimeSnapshot ReadObsState();
 }

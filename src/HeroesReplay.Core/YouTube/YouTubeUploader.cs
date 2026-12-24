@@ -1667,7 +1667,8 @@ public class YouTubeUploader : IYouTubeUploader
             facts,
             entry?.Rank,
             entry?.Heroes,
-            rescheduleIfBefore
+            rescheduleIfBefore,
+            settings.Schedule
         );
         if (dryRun)
         {

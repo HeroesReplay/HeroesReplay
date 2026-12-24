@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HeroesReplay.Core.MediaPolicy;
+using HeroesReplay.Core.Schedule;
 
 namespace HeroesReplay.Core.YouTube.Publication;
 
@@ -215,7 +216,8 @@ public static class PublicationSchedule
         string rank,
         string hero,
         IReadOnlyList<string> heroes,
-        IReadOnlyList<PublicationSample> seen = null
+        IReadOnlyList<PublicationSample> seen = null,
+        ScheduleSettings schedule = null
     )
     {
         PublicationDecision gate = Gate(settings, facts, publicListing, insertsThisQuotaDay, now);
@@ -224,11 +226,13 @@ public static class PublicationSchedule
             return gate;
         }
 
+        DateTimeOffset publishNow = BroadcastSchedule.NextPublishAt(schedule, now);
+
         // A viewer's request is published as soon as it is uploaded. It is not paced.
         // Its slot is still kept, so the Standard queue paces around it.
         if (facts.Criteria == ReplayMediaPriority.Requested)
         {
-            return PublicationDecision.Scheduled("ready", now);
+            return PublicationDecision.Scheduled("ready", publishNow);
         }
 
         // A focus-hero video (#433) keeps a share of the map and rank cooldowns, so it gets a
@@ -244,8 +248,14 @@ public static class PublicationSchedule
         List<PublicationSample> shown = Within(seen, now - reach, horizon + reach);
         shown.AddRange(paced);
         string waited = null;
-        foreach (DateTimeOffset at in Candidates(settings, now, horizon, shown))
+        foreach (DateTimeOffset at in Candidates(settings, publishNow, horizon, shown, schedule))
         {
+            if (!BroadcastSchedule.AllowsPublish(schedule, at))
+            {
+                waited ??= "schedule";
+                continue;
+            }
+
             string conflict = Conflict(settings, at, paced, shown, map, rank, hero, heroes);
             if (conflict == null)
             {
@@ -465,10 +475,27 @@ public static class PublicationSchedule
         ReplayMediaPolicySettings settings,
         DateTimeOffset now,
         DateTimeOffset horizon,
-        IReadOnlyList<PublicationSample> shown
+        IReadOnlyList<PublicationSample> shown,
+        ScheduleSettings schedule = null
     )
     {
         var times = new SortedSet<DateTimeOffset> { now };
+        if (BroadcastSchedule.Enabled(schedule))
+        {
+            DateTimeOffset cursor = now;
+            while (cursor <= horizon)
+            {
+                DateTimeOffset next = BroadcastSchedule.NextPublishAt(schedule, cursor);
+                if (next > cursor && next <= horizon)
+                {
+                    times.Add(next);
+                    cursor = next.AddMinutes(1);
+                    continue;
+                }
+
+                cursor = cursor.AddHours(1);
+            }
+        }
         TimeSpan[] spans =
         {
             settings.MinimumPublicInterval,

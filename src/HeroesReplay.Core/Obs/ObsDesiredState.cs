@@ -1,4 +1,6 @@
 using System;
+using HeroesReplay.Core.Configuration;
+using HeroesReplay.Core.Schedule;
 using HeroesReplay.Core.Status;
 
 namespace HeroesReplay.Core.Obs;
@@ -204,6 +206,9 @@ public static class ObsDesired
 {
     public static bool StreamIsDesired(OBSSettings obs) =>
         obs is { Enabled: true } && SessionMedia.ShouldStream(obs);
+
+    public static bool StreamIsDesired(AppSettings settings, DateTimeOffset now) =>
+        StreamIsDesired(settings?.OBS) && BroadcastSchedule.StreamOpen(settings?.Schedule, now);
 
     /// <summary>
     /// <paramref name="sceneRequested"/> is the scene the spectator last asked for; the stream

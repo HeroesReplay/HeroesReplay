@@ -523,6 +523,18 @@ public class GameManager : IGameManager
 
         try
         {
+            if (enteredMatch && !reports)
+            {
+                // No report runs (a hung or crashed client, a stalled match, a stop, or no OBS
+                // session), and the session closed the client. game-scene would stay on air with
+                // no game behind it until the next replay's loading screen (#651).
+                logger.LogInformation(
+                    "Replay ended {Outcome} without the report scenes, and its client was closed.",
+                    spectator.Outcome
+                );
+                ShowWaitingSceneBeforeNextLaunch();
+            }
+
             // A verified match or an award screen preloads the next replay and runs the report scenes.
             if (reports)
             {

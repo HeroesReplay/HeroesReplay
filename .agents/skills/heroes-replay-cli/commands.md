@@ -10,9 +10,9 @@ Spectate one .StormReplay file, or each file in a directory, then exit.
 
 - **Options:** `--file` (`-f`), `--player`, `--blind`
 - **Before:** Not elevated. Heroes of the Storm installed; a current-patch replay needs Battle.net signed in. OBS is optional. On TOWER-DEV only to prove a change (AGENTS.md phases). On DESKTOP-8SJEK72 only with the owner, in a scheduled downtime.
-- **Changes:** Launches Battle.net, HeroesSwitcher and Heroes of the Storm, sends spectator keys, and writes `Data\Contexts\<id>` and `status.json`. With OBS it changes scenes and records (`OBS:RecordingEnabled`), and streams only with `OBS:StreamingEnabled` and the arm. A desired stream counts as live only when OBS reports it active, not reconnecting, with its bytes moving; one that stays reconnecting, or active with frozen bytes, past `OBS:StreamStuckAfter` (90 s) is stopped and started again, and a failed attempt waits 1, 2, then 5 min. Each attempt sends `StartStream` once and waits for it to end (`OBS:StreamStartTimeout`, 30 s), after a TCP connect to the ingest (`OBS:IngestPreflightTimeout`, 3 s; `obs.ingest_unreachable` sends no `StartStream`), and closes OBS's "Failed to connect" dialog after a failed start (`OBS:ConnectFailDialogTitle`). A start mid-match keeps the spectator's scene on air; only a start with no scene asked for, or the waiting scene asked for, shows the waiting scene. Every watchdog tick puts the spectator's scene back when OBS shows another one (#407). Between replays, while that stream is desired and not live, it loads no replay and holds on the waiting scene until the stream is live again, with no time limit (`Spectate:HoldWhileStreamDown`, phase `StreamHold` in `status.json`, #396). It mutes every microphone input (global Mic/Aux and audio input capture sources, never Desktop Audio) at each replay's session start and before it starts the stream (`OBS:MuteMicrophones`, #314). Before the first replay it sends `StopRecord` for a recording an earlier spectate claimed in `obs-recording.json` and left running, when that spectate is dead (pid and start time) and the duration matches the claim (#342); never the stream. Starts the Aspire dashboard when OTLP :4317 is down.
+- **Changes:** Launches Battle.net, HeroesSwitcher and Heroes of the Storm, sends spectator keys, and writes `Data\Contexts\<id>` and `status.json`. With OBS it changes scenes and records (`OBS:RecordingEnabled`), and streams only with `OBS:StreamingEnabled` and the arm. A desired stream counts as live only when OBS reports it active, not reconnecting, with its bytes moving; one that stays reconnecting, or active with frozen bytes, past `OBS:StreamStuckAfter` (90 s) is stopped and started again, and a failed attempt waits 1, 2, then 5 min. Each attempt sends `StartStream` once and waits for it to end (`OBS:StreamStartTimeout`, 30 s), after a TCP connect to the ingest (`OBS:IngestPreflightTimeout`, 3 s; `obs.ingest_unreachable` sends no `StartStream`), and closes OBS's "Failed to connect" dialog after a failed start (`OBS:ConnectFailDialogTitle`). A start mid-match keeps the spectator's scene on air; only a start with no scene asked for, or the waiting scene asked for, shows the waiting scene. Every watchdog tick puts the spectator's scene back when OBS shows another one (#407). A live output is restarted before Twitch's 48-hour cap (`OBS:StreamRotateAfter` 46 h between replays, `OBS:StreamRotateBy` 47 h 30 min at any time) and, with `OBS:TwitchLiveCheck`, when Twitch Helix shows the channel offline for `OBS:TwitchOfflineAfter` (5 min) while OBS says live (#654). Between replays, while that stream is desired and not live, it loads no replay and holds on the waiting scene until the stream is live again, with no time limit (`Spectate:HoldWhileStreamDown`, phase `StreamHold` in `status.json`, #396). It mutes every microphone input (global Mic/Aux and audio input capture sources, never Desktop Audio) at each replay's session start and before it starts the stream (`OBS:MuteMicrophones`, #314). Before the first replay it sends `StopRecord` for a recording an earlier spectate claimed in `obs-recording.json` and left running, when that spectate is dead (pid and start time) and the duration matches the claim (#342); never the stream. Starts the Aspire dashboard when OTLP :4317 is down.
 - **Exit:** 0 after the queue has played. 1 on a parse error (`--player` not a BattleTag, a `--file` that does not exist) or when the engine stops on an unexpected error.
-- **Codes:** `obs.stream_stuck_reconnecting`, `obs.stream_stalled`, `obs.ingest_unreachable`
+- **Codes:** `obs.stream_stuck_reconnecting`, `obs.stream_stalled`, `obs.ingest_unreachable`, `obs.stream_rotate`, `obs.stream_not_on_twitch`
 
 ## `spectate heroesprofile`
 
@@ -21,7 +21,7 @@ Spectate StormReplay files already in Data\Standard and Data\Requests. Does not 
 - **Before:** As `spectate file`, with replays already in `Data\Standard` and `Data\Requests` (`heroesprofile download`). `services start` runs it as the spectate role.
 - **Changes:** As `spectate file`, over the cached replays, in a loop. Does not call Heroes Profile. Between replays, once the .NET runtime it loaded was serviced under it (`runtime.serviced`, #450) and a supervisor runs, it stops as it does for a release (the stream stays up on the waiting scene) so the supervisor starts it again.
 - **Exit:** Runs until stopped (Ctrl+C, or `services stop` for a role). 1 on a parse error or an unexpected error.
-- **Codes:** `obs.stream_stuck_reconnecting`, `obs.stream_stalled`, `obs.ingest_unreachable`, `runtime.serviced`
+- **Codes:** `obs.stream_stuck_reconnecting`, `obs.stream_stalled`, `obs.ingest_unreachable`, `obs.stream_rotate`, `obs.stream_not_on_twitch`, `runtime.serviced`
 
 ## `calculators report`
 
@@ -304,7 +304,7 @@ Add an inbound Windows Firewall rule for each installed Heroes client exe. Eleva
 
 Start the Aspire dashboard with the Aspire CLI (UI :18888, OTLP gRPC :4317).
 
-- **Before:** The local Aspire CLI tool (`dotnet tool restore`).
+- **Before:** The Aspire CLI: the pinned copy `deps install` puts in `Dependencies:Directory\aspire` (installed here when missing), a source tree's dotnet tool, or `aspire` on PATH.
 - **Changes:** Starts the Aspire dashboard (UI :18888, OTLP :4317), records its pid, and opens the UI in the default browser. It is the only command that opens it: services and spectate start the dashboard headless.
 - **Exit:** 0 when the dashboard listens, 1 otherwise.
 
@@ -569,6 +569,32 @@ Register the Windows scheduled task HeroesReplay-live: `services start --supervi
 - **Before:** Run once from the release install on the stream PC. No administrator rights.
 - **Changes:** Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-live` that runs `services start --supervise` at logon, then warns when Windows would not log that user on by itself after a restart (the `check autostart` reasons).
 - **Exit:** 0 when it finishes. 1 on a parse error or an unexpected error.
+
+## `services schedule`
+
+Print the broadcast schedule: whether it is on, the current phase, the stream window, and the next warmup. Read-only.
+
+- **Before:** None. Read-only.
+- **Changes:** Nothing. Prints whether Schedule is on, the current phase, and the next warmup.
+- **Exit:** 0.
+
+## `services install-schedule`
+
+Register the Windows scheduled task HeroesReplay-wake: it wakes this machine at the next warmup and starts `services start --supervise`. --remove deletes it. No administrator rights.
+
+- **Options:** `--remove`
+- **Before:** Run once from the release install on the stream PC. No administrator rights.
+- **Changes:** Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-wake`: it wakes the machine at the next warmup and starts `services start --supervise`. Sleep and hibernate keep the logon session, so `HeroesReplay-live` does not run again.
+- **Exit:** 0 when schtasks registered or deleted the task. 1 otherwise.
+
+## `services schedule-sleep`
+
+After the stream window: wait for spectate, close the stack and OBS, arm HeroesReplay-wake, then sleep or hibernate. Never sleeps unless the wake task is armed. Spectate runs this itself when Schedule:Power is Sleep or Hibernate.
+
+- **Options:** `--after-pid`
+- **Before:** Spectate runs it after the drain when `Schedule:Power` is Sleep or Hibernate. By hand it ends a live stream: on DESKTOP-8SJEK72 only in a scheduled downtime.
+- **Changes:** Waits for `--after-pid`, then does what `services shutdown` does without a power action, arms `HeroesReplay-wake` for the next warmup, and sleeps or hibernates only when that task is registered. If the wake task cannot be armed, the machine stays awake.
+- **Exit:** 0 when the machine slept or hibernated, or Power is None. 1 when the stack did not close, the wake task was not armed, or Windows refused the sleep.
 
 ## `obs arm`
 

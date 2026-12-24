@@ -75,6 +75,10 @@ public static class ReleaseCheck
     public static ReleaseCheckResult Failed(string installed, bool sourceBuild, string error) =>
         new(installed, sourceBuild, null, null, Unread, error);
 
+    /// <summary>The error <c>update check</c> and <c>doctor</c> show while GitHub's rate limit holds (#650).</summary>
+    public static string RateLimitedMessage(DateTimeOffset reset) =>
+        $"GitHub API rate limit reached; it resets at {reset.ToUniversalTime().ToString("u", CultureInfo.InvariantCulture)}.";
+
     private static DateTimeOffset? PublishedAt(string json)
     {
         if (string.IsNullOrWhiteSpace(json))

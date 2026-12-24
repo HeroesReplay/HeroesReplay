@@ -29,6 +29,7 @@ public sealed record DependencyPin(
 public static class DependencyManifest
 {
     public const string FfmpegName = "ffmpeg";
+    public const string AspireName = "aspire";
 
     internal const string ResourceName = "HeroesReplay.Core.Dependencies.dependencies.json";
 
@@ -38,6 +39,12 @@ public static class DependencyManifest
 
     /// <summary>The pinned ffmpeg build: <c>ffmpeg.exe</c> and <c>ffprobe.exe</c>.</summary>
     public static DependencyPin Ffmpeg => Find(FfmpegName);
+
+    /// <summary>
+    /// The pinned standalone Aspire CLI (<c>aspire.exe</c>). It runs the telemetry dashboard
+    /// without the dotnet tool or a per-user install, so a new Windows account needs nothing.
+    /// </summary>
+    public static DependencyPin Aspire => Find(AspireName);
 
     public static DependencyPin Find(string name) =>
         Pins.FirstOrDefault(pin =>

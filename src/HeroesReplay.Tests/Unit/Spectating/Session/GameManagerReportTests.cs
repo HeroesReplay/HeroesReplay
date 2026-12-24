@@ -220,6 +220,66 @@ public class GameManagerReportTests
         Assert.True(fixture.Status.Read().ObsSession);
     }
 
+    /// <summary>
+    /// #651: a session that ends without the report (a hung, crashed, or stalled client) closed
+    /// its client, so the waiting scene goes on air before the next launch, not game-scene with
+    /// no game behind it.
+    /// </summary>
+    [Theory]
+    [InlineData(MatchOutcome.ClientHung, true)]
+    [InlineData(MatchOutcome.ClientCrashed, true)]
+    [InlineData(MatchOutcome.MatchStalled, true)]
+    [InlineData(MatchOutcome.ClientHung, false)]
+    public async Task SessionEndedWithoutTheReport_SelectsTheWaitingScene(
+        MatchOutcome outcome,
+        bool obsSession
+    )
+    {
+        using var fixture = new Fixture();
+        fixture.Spectator.Outcome = outcome;
+        bool nextLoaded = false;
+
+        await fixture
+            .Manager.FinishSessionAsync(
+                new LoadedReplay { ReplayId = 67209184 },
+                enteredMatch: true,
+                obsSession,
+                _ => { },
+                () =>
+                {
+                    nextLoaded = true;
+                    return Task.FromResult(fixture.Next);
+                }
+            )
+            .WaitAsync(Patience);
+
+        Assert.Equal(1, fixture.Obs.WaitingScenes);
+        Assert.False(fixture.Obs.Reporting.Task.IsCompleted);
+        Assert.False(nextLoaded);
+        Assert.Equal(0, fixture.Game.Launches);
+        Assert.Equal(obsSession ? 1 : 0, fixture.Obs.EndSessions);
+    }
+
+    /// <summary>A session that never reached the match leaves the scene to its hold path.</summary>
+    [Fact]
+    public async Task SessionThatNeverEnteredTheMatch_LeavesTheScene()
+    {
+        using var fixture = new Fixture();
+        fixture.Spectator.Outcome = MatchOutcome.LoadTimedOut;
+
+        await fixture
+            .Manager.FinishSessionAsync(
+                new LoadedReplay { ReplayId = 101 },
+                enteredMatch: false,
+                obsSession: false,
+                _ => { },
+                () => Task.FromResult(fixture.Next)
+            )
+            .WaitAsync(Patience);
+
+        Assert.Equal(0, fixture.Obs.WaitingScenes);
+    }
+
     /// <summary>Without an OBS session the outcome is still heard and no report scene is tried.</summary>
     [Fact]
     public async Task SessionWithoutObs_HearsTheOutcomeAndSkipsTheReport()
@@ -415,7 +475,7 @@ public class GameManagerReportTests
             Manager = new GameManager(
                 settings,
                 new NoContextSetter(),
-                new VerifiedSpectator(),
+                Spectator,
                 Game,
                 Obs,
                 new NoContext(),
@@ -471,6 +531,8 @@ public class GameManagerReportTests
                 () => true
             );
         }
+
+        public VerifiedSpectator Spectator { get; } = new();
 
         public ClosedGame Game { get; } = new();
 
@@ -643,7 +705,7 @@ public class GameManagerReportTests
     {
         public bool MatchClockSeen => true;
 
-        public MatchOutcome Outcome => MatchOutcome.VerifiedCompleted;
+        public MatchOutcome Outcome { get; set; } = MatchOutcome.VerifiedCompleted;
 
         public void RecordHold(ClientHoldReason hold) => throw new NotSupportedException();
 

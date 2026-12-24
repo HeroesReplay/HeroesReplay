@@ -10,6 +10,7 @@ using HeroesReplay.Core.GameClient;
 using HeroesReplay.Core.HeroesData;
 using HeroesReplay.Core.Replays;
 using HeroesReplay.Core.Requests;
+using HeroesReplay.Core.Schedule;
 using HeroesReplay.Core.SelfUpdate;
 using HeroesReplay.Core.ServiceHost;
 using HeroesReplay.Core.ServiceHost.Refresh;
@@ -38,6 +39,7 @@ public class Engine : IEngine
     private readonly StreamHold streamHold;
     private readonly RuntimeRestart runtimeRestart;
     private readonly StackRefreshGate stackRefresh;
+    private readonly ScheduleHold scheduleHold;
     private readonly Dictionary<int, int> frontAttempts = new();
     private LoadedReplay preparedNext;
 
@@ -55,7 +57,8 @@ public class Engine : IEngine
         SpectateMemoryLog memoryLog = null,
         StreamHold streamHold = null,
         RuntimeRestart runtimeRestart = null,
-        StackRefreshGate stackRefresh = null
+        StackRefreshGate stackRefresh = null,
+        ScheduleHold scheduleHold = null
     )
         : this(
             logger,
@@ -72,7 +75,8 @@ public class Engine : IEngine
             memoryLog,
             streamHold,
             runtimeRestart,
-            stackRefresh
+            stackRefresh,
+            scheduleHold
         ) { }
 
     /// <summary>
@@ -100,7 +104,8 @@ public class Engine : IEngine
         SpectateMemoryLog memoryLog = null,
         StreamHold streamHold = null,
         RuntimeRestart runtimeRestart = null,
-        StackRefreshGate stackRefresh = null
+        StackRefreshGate stackRefresh = null,
+        ScheduleHold scheduleHold = null
     )
     {
         this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -122,6 +127,7 @@ public class Engine : IEngine
         this.streamHold = streamHold;
         this.runtimeRestart = runtimeRestart;
         this.stackRefresh = stackRefresh;
+        this.scheduleHold = scheduleHold;
     }
 
     public async Task<bool> RunAsync()
@@ -242,6 +248,28 @@ public class Engine : IEngine
                 "Spectate stays paused while the outage is extended. The next replay is not loaded."
             );
             await Task.Delay(OutageMode.PauseDelay, consoleTokenProvider.Token)
+                .ConfigureAwait(false);
+            return true;
+        }
+
+        if (scheduleHold?.SleepDue() == true && scheduleHold.HandOffSleep())
+        {
+            ReturnPreparedNext();
+            logger.LogInformation(
+                "Stopping before the next replay so the machine can sleep until the next stream window."
+            );
+            return false;
+        }
+
+        if (scheduleHold?.Holds() == true)
+        {
+            ScheduleReading reading = scheduleHold.Read();
+            logger.LogInformation(
+                "Spectate holds: the broadcast schedule is {Phase}. {Detail}",
+                reading.Phase,
+                reading.Detail
+            );
+            await Task.Delay(ScheduleHold.PollInterval, consoleTokenProvider.Token)
                 .ConfigureAwait(false);
             return true;
         }
@@ -523,6 +551,14 @@ public class Engine : IEngine
     /// </summary>
     private bool HoldsNextReplay()
     {
+        if (scheduleHold?.Holds() == true)
+        {
+            logger.LogInformation(
+                "The next replay is not preloaded during the report: the broadcast schedule is closed."
+            );
+            return true;
+        }
+
         StreamHoldCheck hold = streamHold?.Check(matchOver: true);
         if (hold?.Holds != true)
         {
