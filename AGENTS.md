@@ -4,7 +4,7 @@ Contract for coding agents working in this repository. Code and this file win ov
 
 ## Product
 
-Windows-only automated spectator for Heroes of the Storm `.StormReplay` files: parse → score focus per second → drive the live client + optional OBS/Twitch. Product vision and the 24/7 cycle: `docs/vision.md`.
+Windows-only automated spectator for Heroes of the Storm `.StormReplay` files: parse → score focus per second → drive the live client + optional OBS/Twitch. Product vision and the broadcast cycle: `docs/vision.md`. Production can follow `Schedule` (Wednesday–Sunday nights 20:00–08:00, hibernate between nights); dev leaves `Schedule:Enabled` false.
 
 Solution: `heroes-replay.slnx` (.NET 11). Projects: `HeroesReplay.CLI`, `HeroesReplay.Core`, `HeroesReplay.HeroesProfile.Client` (Kiota v1), `HeroesReplay.Tests`. There is no AutoSpectator project. Regenerate the Heroes Profile client with `tools/generate-heroesprofile-client.ps1`; do not csharpier `Generated/`.
 

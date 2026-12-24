@@ -570,6 +570,32 @@ Register the Windows scheduled task HeroesReplay-live: `services start --supervi
 - **Changes:** Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-live` that runs `services start --supervise` at logon, then warns when Windows would not log that user on by itself after a restart (the `check autostart` reasons).
 - **Exit:** 0 when it finishes. 1 on a parse error or an unexpected error.
 
+## `services schedule`
+
+Print the broadcast schedule: whether it is on, the current phase, the stream window, and the next warmup. Read-only.
+
+- **Before:** None. Read-only.
+- **Changes:** Nothing. Prints whether Schedule is on, the current phase, and the next warmup.
+- **Exit:** 0.
+
+## `services install-schedule`
+
+Register the Windows scheduled task HeroesReplay-wake: it wakes this machine at the next warmup and starts `services start --supervise`. --remove deletes it. No administrator rights.
+
+- **Options:** `--remove`
+- **Before:** Run once from the release install on the stream PC. No administrator rights.
+- **Changes:** Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-wake`: it wakes the machine at the next warmup and starts `services start --supervise`. Sleep and hibernate keep the logon session, so `HeroesReplay-live` does not run again.
+- **Exit:** 0 when schtasks registered or deleted the task. 1 otherwise.
+
+## `services schedule-sleep`
+
+After the stream window: wait for spectate, close the stack and OBS, arm HeroesReplay-wake, then sleep or hibernate. Never sleeps unless the wake task is armed. Spectate runs this itself when Schedule:Power is Sleep or Hibernate.
+
+- **Options:** `--after-pid`
+- **Before:** Spectate runs it after the drain when `Schedule:Power` is Sleep or Hibernate. By hand it ends a live stream: on DESKTOP-8SJEK72 only in a scheduled downtime.
+- **Changes:** Waits for `--after-pid`, then does what `services shutdown` does without a power action, arms `HeroesReplay-wake` for the next warmup, and sleeps or hibernates only when that task is registered. If the wake task cannot be armed, the machine stays awake.
+- **Exit:** 0 when the machine slept or hibernated, or Power is None. 1 when the stack did not close, the wake task was not armed, or Windows refused the sleep.
+
 ## `obs arm`
 
 Allow this machine to start Twitch ingest. Writes %LOCALAPPDATA%\HeroesReplay\stream-armed. Run it only on the stream PC; the spectator still needs OBS:StreamingEnabled (prod).

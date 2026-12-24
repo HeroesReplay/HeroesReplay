@@ -491,6 +491,24 @@ public static class CommandReference
             "0 when schtasks registered (or deleted) the task. 1 when the shell is not elevated, winget is missing, or schtasks failed."
         ),
         new(
+            "services schedule",
+            "None. Read-only.",
+            "Nothing. Prints whether Schedule is on, the current phase, and the next warmup.",
+            "0."
+        ),
+        new(
+            "services install-schedule",
+            "Run once from the release install on the stream PC. No administrator rights.",
+            "Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-wake`: it wakes the machine at the next warmup and starts `services start --supervise`. Sleep and hibernate keep the logon session, so `HeroesReplay-live` does not run again.",
+            "0 when schtasks registered or deleted the task. 1 otherwise."
+        ),
+        new(
+            "services schedule-sleep",
+            "Spectate runs it after the drain when `Schedule:Power` is Sleep or Hibernate. By hand it ends a live stream: on DESKTOP-8SJEK72 only in a scheduled downtime.",
+            "Waits for `--after-pid`, then does what `services shutdown` does without a power action, arms `HeroesReplay-wake` for the next warmup, and sleeps or hibernates only when that task is registered. If the wake task cannot be armed, the machine stays awake.",
+            "0 when the machine slept or hibernated, or Power is None. 1 when the stack did not close, the wake task was not armed, or Windows refused the sleep."
+        ),
+        new(
             "services install-task",
             "Run once from the release install on the stream PC. No administrator rights.",
             "Registers (or with `--remove` deletes) the scheduled task `HeroesReplay-live` that runs `services start --supervise` at logon, then warns when Windows would not log that user on by itself after a restart (the `check autostart` reasons).",

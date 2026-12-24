@@ -310,7 +310,7 @@ internal sealed class ObsCoordinator
         }
     }
 
-    public bool StreamIsDesired() => ObsDesired.StreamIsDesired(settings.OBS);
+    public bool StreamIsDesired() => ObsDesired.StreamIsDesired(settings, DateTimeOffset.UtcNow);
 
     public void EnsureIdentified()
     {

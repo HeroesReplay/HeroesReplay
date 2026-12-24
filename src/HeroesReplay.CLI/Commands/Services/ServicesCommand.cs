@@ -14,6 +14,7 @@ using HeroesReplay.Core.GameClient;
 using HeroesReplay.Core.Obs;
 using HeroesReplay.Core.Obs.Collection;
 using HeroesReplay.Core.Retention;
+using HeroesReplay.Core.Schedule;
 using HeroesReplay.Core.SelfUpdate;
 using HeroesReplay.Core.ServiceHost;
 using HeroesReplay.Core.ServiceHost.Logs;
@@ -44,6 +45,9 @@ public class ServicesCommand : Command
         Subcommands.Add(SuperviseCommand());
         Subcommands.Add(ResetCommand());
         Subcommands.Add(InstallTaskCommand());
+        Subcommands.Add(ScheduleCommand());
+        Subcommands.Add(InstallScheduleCommand());
+        Subcommands.Add(ScheduleSleepCommand());
     }
 
     private static Command ResetCommand()
@@ -542,6 +546,17 @@ public class ServicesCommand : Command
                 if (!SessionMedia.ShouldStream(obs))
                 {
                     return ObsWatchdogDesire.No("OBS:StreamingEnabled is false.");
+                }
+
+                AppSettings all = ServiceCollectionExtensions.LoadAppSettings();
+                if (
+                    !HeroesReplay.Core.Schedule.BroadcastSchedule.StreamOpen(
+                        all.Schedule,
+                        DateTimeOffset.UtcNow
+                    )
+                )
+                {
+                    return ObsWatchdogDesire.No("the broadcast schedule is closed.");
                 }
 
                 return arm.IsArmed()
@@ -1332,6 +1347,169 @@ public class ServicesCommand : Command
         process.WaitForExit();
         return process.ExitCode;
     }
+
+    private static Command ScheduleCommand()
+    {
+        var command = new Command(
+            "schedule",
+            "Print the broadcast schedule: whether it is on, the current phase, the stream window, and the next warmup. Read-only."
+        );
+        command.SetAction(
+            (parseResult, cancellationToken) =>
+            {
+                AppSettings settings = ServiceCollectionExtensions.LoadAppSettings();
+                ScheduleReading reading = BroadcastSchedule.Read(
+                    settings.Schedule,
+                    DateTimeOffset.UtcNow
+                );
+                Console.WriteLine(
+                    $"Schedule: {(BroadcastSchedule.Enabled(settings.Schedule) ? "on" : "off")}"
+                );
+                Console.WriteLine($"Phase: {reading.Phase}");
+                Console.WriteLine($"Local: {reading.Local:ddd yyyy-MM-dd HH:mm zzz}");
+                Console.WriteLine(reading.Detail);
+                if (reading.NextWarmup is DateTimeOffset wake)
+                {
+                    Console.WriteLine($"Next warmup: {wake:ddd yyyy-MM-dd HH:mm zzz}");
+                }
+
+                Console.WriteLine($"Power: {settings.Schedule?.Power ?? SchedulePowerMode.None}");
+                return Task.FromResult(0);
+            }
+        );
+        return command;
+    }
+
+    private static Command InstallScheduleCommand()
+    {
+        var command = new Command(
+            "install-schedule",
+            "Register the Windows scheduled task HeroesReplay-wake: it wakes this machine at the next warmup and starts `services start --supervise`. --remove deletes it. No administrator rights."
+        );
+        var remove = new Option<bool>("--remove") { Description = "Delete the task instead." };
+        command.Options.Add(remove);
+        command.SetAction(
+            (parseResult, cancellationToken) =>
+            {
+                if (parseResult.GetValue(remove))
+                {
+                    return Task.FromResult(
+                        Schtasks("/Delete", "/TN", ScheduleWakeTask.DefaultName, "/F")
+                    );
+                }
+
+                AppSettings settings = ServiceCollectionExtensions.LoadAppSettings();
+                DateTimeOffset wake = BroadcastSchedule.NextWarmupAt(
+                    settings.Schedule,
+                    DateTimeOffset.UtcNow
+                ) ?? DateTimeOffset.Now.AddMinutes(5);
+                return Task.FromResult(ArmWakeTask(wake) ? 0 : 1);
+            }
+        );
+        return command;
+    }
+
+    private static Command ScheduleSleepCommand()
+    {
+        var command = new Command(
+            "schedule-sleep",
+            "After the stream window: wait for spectate, close the stack and OBS, arm HeroesReplay-wake, then sleep or hibernate. Never sleeps unless the wake task is armed. Spectate runs this itself when Schedule:Power is Sleep or Hibernate."
+        );
+        var afterPid = new Option<int>("--after-pid")
+        {
+            Description = "Wait for this process (the spectate that handed off) to exit first.",
+        };
+        command.Options.Add(afterPid);
+        command.SetAction(
+            (parseResult, cancellationToken) =>
+            {
+                AppSettings settings = ServiceCollectionExtensions.LoadAppSettings();
+                int code = new ScheduleSleepRun
+                {
+                    Settings = settings.Schedule ?? new ScheduleSettings(),
+                    WaitForExit = ServiceObsOutputs.WaitForExit,
+                    StopStackAndObs = () =>
+                        new ServiceMachineShutdown
+                        {
+                            StopStack = StopStack,
+                            FindObs = ServiceObsOutputs.FindObs,
+                            StopObsOutputs = ServiceObsOutputs.Stop,
+                            CloseObs = ServiceObsOutputs.Close,
+                            WaitForExit = ServiceObsOutputs.WaitForExit,
+                            KillObs = ServiceObsOutputs.Kill,
+                            RequestPower = RequestPower,
+                        }.Run(MachinePowerAction.None, TimeSpan.Zero, force: false),
+                    ArmWake = ArmWakeTask,
+                    Sleep = SleepMachine,
+                }.Run(parseResult.GetValue(afterPid));
+                return Task.FromResult(code);
+            }
+        );
+        return command;
+    }
+
+    private static bool ArmWakeTask(DateTimeOffset wakeAt)
+    {
+        string exe = Environment.ProcessPath;
+        string user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+        string environment = Environment.GetEnvironmentVariable("HEROES_REPLAY_ENV");
+        string file = Path.Combine(
+            Path.GetTempPath(),
+            "heroesreplay-wake-" + Guid.NewGuid() + ".xml"
+        );
+        try
+        {
+            File.WriteAllText(
+                file,
+                ScheduleWakeTask.Xml(user, exe, environment, null, wakeAt),
+                Encoding.Unicode
+            );
+            int code = Schtasks("/Create", "/TN", ScheduleWakeTask.DefaultName, "/XML", file, "/F");
+            if (code == 0)
+            {
+                Console.WriteLine(
+                    $"Task {ScheduleWakeTask.DefaultName} wakes this machine at {wakeAt:u} and starts the stack."
+                );
+            }
+
+            return code == 0;
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static bool SleepMachine(SchedulePowerMode power)
+    {
+        if (power == SchedulePowerMode.Hibernate)
+        {
+            var start = new ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, "shutdown.exe")
+            )
+            {
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add("/h");
+            using Process process = Process.Start(start);
+            process.WaitForExit();
+            return process.ExitCode == 0;
+        }
+
+        if (power == SchedulePowerMode.Sleep)
+        {
+            return SetSuspendState(false, true, false);
+        }
+
+        return false;
+    }
+
+    [System.Runtime.InteropServices.DllImport("powrprof.dll", SetLastError = true)]
+    private static extern bool SetSuspendState(
+        bool hibernate,
+        bool forceCritical,
+        bool disableWakeEvent
+    );
 
     private static Command StatusCommand()
     {
