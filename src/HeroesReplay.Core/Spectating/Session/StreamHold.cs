@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using HeroesReplay.Core.Configuration;
 using HeroesReplay.Core.Connectivity;
 using HeroesReplay.Core.Obs;
+using HeroesReplay.Core.Schedule;
 using HeroesReplay.Core.ServiceHost;
 using HeroesReplay.Core.Shared;
 using HeroesReplay.Core.Status;
@@ -128,10 +129,13 @@ public sealed class StreamHold
             return StreamHoldCheck.Free("Spectate:HoldWhileStreamDown is false.");
         }
 
-        if (!ObsDesired.StreamIsDesired(settings.OBS))
+        if (!ObsDesired.StreamIsDesired(settings, now()))
         {
             return StreamHoldCheck.Free(
-                "The stream is not desired here (OBS:Enabled and OBS:StreamingEnabled)."
+                BroadcastSchedule.Enabled(settings.Schedule)
+                && !BroadcastSchedule.StreamOpen(settings.Schedule, now())
+                    ? "The broadcast schedule is closed, so the stream is not desired."
+                    : "The stream is not desired here (OBS:Enabled and OBS:StreamingEnabled)."
             );
         }
 

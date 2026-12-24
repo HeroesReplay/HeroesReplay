@@ -601,6 +601,7 @@ public static class ServiceCollectionExtensions
             .AddSingleton<StreamHold>()
             .AddSingleton<RuntimeRestart>()
             .AddSingleton<StackRefreshGate>()
+            .AddSingleton<HeroesReplay.Core.Schedule.ScheduleHold>()
             .AddSingleton<IEngine, Engine>()
             .AddSingleton<SpectatorStatusStore>()
             .AddConnectivityServices()
