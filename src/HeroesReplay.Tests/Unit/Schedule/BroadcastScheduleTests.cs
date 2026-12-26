@@ -16,8 +16,18 @@ public class BroadcastScheduleTests
         {
             Enabled = true,
             TimeZone = "GMT Standard Time",
-            Start = TimeSpan.FromHours(20),
-            End = TimeSpan.FromHours(8),
+            Days = new[]
+            {
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday",
+            },
+            Start = TimeSpan.FromHours(18),
+            End = TimeSpan.FromHours(2),
             Warmup = TimeSpan.FromMinutes(30),
             DrainLimit = TimeSpan.FromMinutes(90),
             Power = SchedulePowerMode.Hibernate,
@@ -46,44 +56,44 @@ public class BroadcastScheduleTests
     }
 
     [Fact]
-    public void WednesdayNight_IsStream()
+    public void MondayEvening_IsStream()
     {
-        ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 23, 21));
+        ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 21, 21));
         Assert.Equal(SchedulePhase.Stream, reading.Phase);
         Assert.True(reading.StreamOpen);
     }
 
     [Fact]
-    public void ThursdayMorning_BeforeEight_IsStream()
+    public void TuesdayMorning_BeforeTwo_IsStream()
     {
-        ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 24, 7, 30));
+        ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 22, 1, 30));
         Assert.Equal(SchedulePhase.Stream, reading.Phase);
     }
 
     [Fact]
-    public void Thursday_AfterEight_IsDrainThenOff()
+    public void Tuesday_AfterTwo_IsDrainThenOff()
     {
         Assert.Equal(
             SchedulePhase.Drain,
-            BroadcastSchedule.Read(Prod(), At(2026, 12, 24, 8, 15)).Phase
+            BroadcastSchedule.Read(Prod(), At(2026, 12, 22, 2, 15)).Phase
         );
-        Assert.Equal(SchedulePhase.Off, BroadcastSchedule.Read(Prod(), At(2026, 12, 24, 10)).Phase);
+        Assert.Equal(SchedulePhase.Off, BroadcastSchedule.Read(Prod(), At(2026, 12, 22, 4)).Phase);
     }
 
     [Fact]
-    public void Wednesday_Warmup_IsBeforeStart()
+    public void Monday_Warmup_IsBeforeStart()
     {
-        ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 23, 19, 40));
+        ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 21, 17, 40));
         Assert.Equal(SchedulePhase.Warmup, reading.Phase);
         Assert.False(reading.StreamOpen);
     }
 
     [Fact]
-    public void Monday_IsOff_UntilWednesdayWarmup()
+    public void MondayAfternoon_IsOff_UntilMondayWarmup()
     {
         ScheduleReading reading = BroadcastSchedule.Read(Prod(), At(2026, 12, 21, 12));
         Assert.Equal(SchedulePhase.Off, reading.Phase);
-        Assert.Equal(At(2026, 12, 23, 19, 30), reading.NextWarmup);
+        Assert.Equal(At(2026, 12, 21, 17, 30), reading.NextWarmup);
     }
 
     [Fact]
@@ -91,11 +101,11 @@ public class BroadcastScheduleTests
     {
         Assert.Equal(
             SchedulePhase.Stream,
-            BroadcastSchedule.Read(Prod(), At(2026, 12, 28, 2)).Phase
+            BroadcastSchedule.Read(Prod(), At(2026, 12, 28, 1)).Phase
         );
         Assert.Equal(
             SchedulePhase.Drain,
-            BroadcastSchedule.Read(Prod(), At(2026, 12, 28, 8, 10)).Phase
+            BroadcastSchedule.Read(Prod(), At(2026, 12, 28, 2, 10)).Phase
         );
     }
 
@@ -103,7 +113,23 @@ public class BroadcastScheduleTests
     public void NextPublishAt_OutsideWindow_IsNextStart()
     {
         DateTimeOffset next = BroadcastSchedule.NextPublishAt(Prod(), At(2026, 12, 24, 12));
-        Assert.Equal(At(2026, 12, 24, 20), next);
+        Assert.Equal(At(2026, 12, 24, 18), next);
+    }
+
+    [Fact]
+    public void Defaults_MatchTheEveningWindow()
+    {
+        var settings = new ScheduleSettings { Enabled = true, TimeZone = "GMT Standard Time" };
+        Assert.Equal(TimeSpan.FromHours(18), settings.Start);
+        Assert.Equal(TimeSpan.FromHours(2), settings.End);
+        Assert.Equal(
+            SchedulePhase.Stream,
+            BroadcastSchedule.Read(settings, At(2026, 12, 21, 19)).Phase
+        );
+        Assert.Equal(
+            SchedulePhase.Off,
+            BroadcastSchedule.Read(settings, At(2026, 12, 21, 12)).Phase
+        );
     }
 
     [Fact]
