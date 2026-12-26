@@ -1,6 +1,6 @@
 # Vision
 
-HeroesReplay is an automated spectator for Heroes of the Storm. Production can run a broadcast schedule (`Schedule` in `appsettings.prod.json`): Wednesday to Sunday nights, 20:00 to 08:00, with the machine hibernating between nights. Dev leaves the schedule off, so a development machine stays 24/7. It plays relatively recent replays, a few client versions back, and keeps going when a game fails. The live install updates itself between replays. The match clock and the client state tell it where it is, including when a run is stuck or frozen.
+HeroesReplay is an automated spectator for Heroes of the Storm. Production can run a broadcast schedule (`Schedule` in `appsettings.prod.json`): every evening, 18:00 to 02:00, with the machine hibernating between nights. Dev leaves the schedule off, so a development machine stays 24/7. It plays relatively recent replays, a few client versions back, and keeps going when a game fails. The live install updates itself between replays. The match clock and the client state tell it where it is, including when a run is stuck or frozen.
 
 The broadcast is [twitch.tv/saltysadism](https://twitch.tv/saltysadism). The stream PC runs the cycle below with ingest on during the schedule window. A development machine uses the same spectate path with streaming off.
 

@@ -5,20 +5,22 @@ namespace HeroesReplay.Core.Schedule;
 
 /// <summary>
 /// When the stream, publication, and (optionally) the machine itself run (#662).
-/// Off by default. Production turns it on: Wednesday to Sunday nights, 20:00 to 08:00.
-/// A night is named by the day it starts, so Sunday 20:00 runs into Monday 08:00.
+/// Off by default. Production turns it on: every evening, 18:00 to 02:00.
+/// A night is named by the day it starts, so Sunday 18:00 runs into Monday 02:00.
 /// </summary>
 public class ScheduleSettings
 {
     public const string SectionName = "Schedule";
 
-    public static readonly TimeSpan DefaultStart = TimeSpan.FromHours(20);
-    public static readonly TimeSpan DefaultEnd = TimeSpan.FromHours(8);
+    public static readonly TimeSpan DefaultStart = TimeSpan.FromHours(18);
+    public static readonly TimeSpan DefaultEnd = TimeSpan.FromHours(2);
     public static readonly TimeSpan DefaultWarmup = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan DefaultDrainLimit = TimeSpan.FromMinutes(90);
 
     public static readonly string[] DefaultDays =
     {
+        "Monday",
+        "Tuesday",
         "Wednesday",
         "Thursday",
         "Friday",
