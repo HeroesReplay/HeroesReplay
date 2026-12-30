@@ -3,21 +3,21 @@
   "tools": [
     {
       "name": "ffmpeg",
-      "version": "9.0.2",
-      "source": "GyanD/codexffmpeg release 9.0.2, essentials build (libx264, aac)",
-      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
-      "size": 114768076,
-      "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
+      "version": "9.1",
+      "source": "GyanD/codexffmpeg release 9.1, essentials build (libx264, aac)",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+      "size": 119467219,
+      "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
       "files": ["ffmpeg.exe", "ffprobe.exe"]
     },
     {
       "name": "aspire",
-      "version": "13.5.4",
-      "source": "microsoft/aspire release v13.5.4, standalone Aspire CLI for win-x64 (runs the telemetry dashboard)",
-      "url": "https://github.com/microsoft/aspire/releases/download/v13.5.4/aspire-cli-win-x64-13.5.4.zip",
-      "size": 128695829,
-      "sha256": "0eed355b8d04297c75ccc458b4e136f5522587459d2d361b26636381eac3e665",
-      "files": ["aspire.exe", "libsodium.dll"]
+      "version": "17.0.2",
+      "source": "microsoft/aspire release v17.0.2, standalone Aspire CLI for win-x64 (runs the telemetry dashboard)",
+      "url": "https://github.com/microsoft/aspire/releases/download/v17.0.2/aspire-cli-win-x64-17.0.2.zip",
+      "size": 194671038,
+      "sha256": "e4200df793270dc229a52376a90bb988333eada6084a72498e3aefe2a6730ace",
+      "files": ["aspire.exe"]
     }
   ]
 }
