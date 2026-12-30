@@ -30,6 +30,13 @@ public sealed class DoctorSettings
     /// </summary>
     public int LoopMinCount { get; set; } = 10;
 
+    /// <summary>
+    /// Log categories, by prefix, never keyed as a loop (#656). A library's request and IRC
+    /// trace names the channel's constant broadcaster and bot user ids on every line, so a
+    /// twitch role that ran a day looked like a loop. A loop is HeroesReplay repeating itself.
+    /// </summary>
+    public List<string> LoopIgnoreCategories { get; set; }
+
     /// <summary>The longest a whole run may take; each slow read gets a share of it.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
@@ -150,6 +157,13 @@ public sealed class DoctorSettings
             ["youtube"] = 10,
         };
 
+    public static readonly IReadOnlyList<string> DefaultLoopIgnoreCategories =
+    [
+        "TwitchLib",
+        "System.",
+        "Microsoft.",
+    ];
+
     public static readonly IReadOnlyList<string> DefaultEventMarkers =
     [
         "[service.restart_budget_exhausted]",
@@ -169,6 +183,9 @@ public sealed class DoctorSettings
     public IReadOnlyList<string> Stack => Or(StackProcesses, DefaultStackProcesses);
 
     public IReadOnlyList<string> Markers => Or(EventMarkers, DefaultEventMarkers);
+
+    public IReadOnlyList<string> LoopIgnored =>
+        Or(LoopIgnoreCategories, DefaultLoopIgnoreCategories);
 
     public IReadOnlyList<string> Known => KnownErrors ?? (IReadOnlyList<string>)[];
 

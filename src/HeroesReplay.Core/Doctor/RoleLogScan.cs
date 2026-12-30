@@ -230,7 +230,13 @@ public static class RoleLogScan
             string message = ServiceLogRedaction.Redact(match.Groups["message"].Value);
             string category = match.Groups["category"].Value.Trim();
             string normalized = Normalize(message);
-            if (level is "INF" or "WRN" or "ERR" or "CRT" && IdOf(message) is string id)
+            if (
+                level is "INF" or "WRN" or "ERR" or "CRT"
+                && !settings.LoopIgnored.Any(prefix =>
+                    category.StartsWith(prefix, StringComparison.Ordinal)
+                )
+                && IdOf(message) is string id
+            )
             {
                 var key = (normalized, id);
                 ids[key] = ids.TryGetValue(key, out var seen)

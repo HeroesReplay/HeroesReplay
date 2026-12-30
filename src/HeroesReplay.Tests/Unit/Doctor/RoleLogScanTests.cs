@@ -148,6 +148,85 @@ public sealed class RoleLogScanTests : IDisposable
     }
 
     [Fact]
+    public void TwitchLibTraceNamingTheChannelsConstantIds_IsNotALoop_ButOurOwnRepeatStillIs()
+    {
+        // #656: 200 TwitchLib request and IRC lines over 30 h, every one naming the broadcaster
+        // id or the bot's user id, made doctor AMBER every day.
+        string[] twitchLib =
+        [
+            .. Enumerable
+                .Range(0, 200)
+                .Select(i =>
+                    Line(
+                        Now.AddHours(-30).AddMinutes(i * 9),
+                        "INF",
+                        "TwitchLib.Api.Core.HttpCallHandlers.TwitchHttpClient",
+                        i % 2 == 0
+                            ? "GET https://api.twitch.tv/helix/predictions?broadcaster_id=487238352"
+                            : "Response for predictions broadcaster 487238352: 200"
+                    )
+                ),
+            .. Enumerable
+                .Range(0, 40)
+                .Select(i =>
+                    Line(
+                        Now.AddHours(-29).AddMinutes(i * 44),
+                        "INF",
+                        "TwitchLib.Client.TwitchClient",
+                        "Received: @user-id=300374282 :tmi.twitch.tv USERSTATE #saltysadism"
+                    )
+                ),
+        ];
+        // #633's shape in the same role: one replay's line every pass for over a day.
+        string[] ours =
+        [
+            .. Enumerable
+                .Range(0, 12)
+                .Select(i =>
+                    Line(
+                        Now.AddHours(-28 + i * 2.5),
+                        "INF",
+                        "HeroesReplay.Core.YouTube.YouTubeUploader",
+                        "Replay 67000099 already has YouTube video x1 at private. It is not inserted again."
+                    )
+                ),
+        ];
+        Write("twitch", Now.AddDays(-1), [.. twitchLib, .. ours]);
+
+        RoleLogSummary log = RoleLogScan.ScanRole(directory, "twitch", Now, new DoctorSettings());
+
+        LogLoop loop = Assert.Single(log.Loops);
+        Assert.Equal("67000099", loop.Id);
+        Assert.Equal(12, loop.Count);
+    }
+
+    [Fact]
+    public void LoopIgnoreCategories_ReplacesTheDefaults()
+    {
+        string message = "Broadcaster 487238352 predictions response.";
+        Write(
+            "twitch",
+            Now,
+            [
+                .. Enumerable
+                    .Range(0, 30)
+                    .Select(i =>
+                        Line(Now.AddHours(-30 + i), "INF", "TwitchLib.Api.Client", message)
+                    ),
+            ]
+        );
+
+        RoleLogSummary log = RoleLogScan.ScanRole(
+            directory,
+            "twitch",
+            Now,
+            new DoctorSettings { LoopIgnoreCategories = ["Other."] }
+        );
+
+        Assert.Equal("487238352", Assert.Single(log.Loops).Id);
+    }
+
+    [Fact]
     public void AReplayPlayedAgainOnAnotherDay_IsNotALoop()
     {
         string message = "Replay session 65550003 trace 4bf92f3577b34da6a3ce929d0e0e4736.";
