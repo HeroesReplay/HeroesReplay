@@ -11,6 +11,9 @@
              JsonSerializer call without source-generated metadata fails a test instead of the
              AOT exe. A test that needs reflection names DefaultJsonTypeInfoResolver itself. -->
         <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+        <!-- FluentAssertions 8.12+ copies its own agent skill into .agents/skills/ on non-CI
+             builds, which breaks AgentDocsTests.Skills_AreFirstPartyOrPinnedInTheVendoredManifest. -->
+        <FluentAssertionsSkill>false</FluentAssertionsSkill>
     </PropertyGroup>
 
     <ItemGroup>
